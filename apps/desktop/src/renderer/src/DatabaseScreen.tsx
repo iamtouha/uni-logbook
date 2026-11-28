@@ -98,7 +98,7 @@ function RemindersGroup() {
       </ActionRow>
       <ActionRow
         title="Open at login"
-        hint="Starts Uni Tracker when you log in, so reminders arrive even if you forgot to open it."
+        hint="Starts Uni Logbook when you log in, so reminders arrive even if you forgot to open it."
       >
         <input
           type="checkbox"

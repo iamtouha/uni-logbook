@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "uni-tracker-mcp": "dist/index.js"
+    "uni-logbook-mcp": "dist/index.js"
   },
   "scripts": {
     "build": "node scripts/build.ts",

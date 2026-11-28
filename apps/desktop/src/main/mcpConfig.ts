@@ -27,13 +27,13 @@ function client(
   env: Record<string, string>,
   platform: NodeJS.Platform,
 ): McpClientConfig {
-  const config = { mcpServers: { 'uni-tracker': { command, args, env } } }
+  const config = { mcpServers: { 'uni-logbook': { command, args, env } } }
   const q = (s: string) => shellQuote(s, platform)
   const envFlags = Object.entries(env).map(([k, v]) => `--env ${q(`${k}=${v}`)}`)
   return {
     snippet: JSON.stringify(config, null, 2),
     claudeCodeCommand: [
-      'claude mcp add uni-tracker',
+      'claude mcp add uni-logbook',
       ...envFlags,
       '--',
       command === 'node' ? command : q(command),

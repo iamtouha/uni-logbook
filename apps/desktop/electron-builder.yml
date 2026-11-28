@@ -3,8 +3,8 @@
 # electron-builder reads CSC_LINK / CSC_KEY_PASSWORD (macOS), WIN_CSC_LINK /
 # WIN_CSC_KEY_PASSWORD (Windows) and APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD /
 # APPLE_TEAM_ID (notarization) from the environment and skips them when unset.
-appId: app.unitracker.desktop
-productName: Uni Tracker
+appId: app.unilogbook.desktop
+productName: Uni Logbook
 directories:
   output: release
   buildResources: build
@@ -16,7 +16,7 @@ files:
 # clients can run it with the app's own binary (ELECTRON_RUN_AS_NODE=1).
 extraResources:
   - from: ../mcp/dist/index.js
-    to: mcp/uni-tracker-mcp.mjs
+    to: mcp/uni-logbook-mcp.mjs
 # node:sqlite is built in: no native modules to rebuild. Every runtime package
 # is bundled into out/ by electron-vite (package.json has no dependencies), so
 # the app ships no node_modules.
@@ -44,4 +44,4 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   artifactName: ${productName}-${version}-win-${arch}-setup.${ext}
-  shortcutName: Uni Tracker
+  shortcutName: Uni Logbook

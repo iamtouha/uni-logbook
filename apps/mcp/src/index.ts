@@ -20,4 +20,4 @@ process.on('SIGTERM', shutdown)
 process.stdin.on('close', shutdown)
 
 await server.connect(new StdioServerTransport())
-console.error(`[uni-tracker mcp] serving ${dbPath}`)
+console.error(`[uni-logbook mcp] serving ${dbPath}`)

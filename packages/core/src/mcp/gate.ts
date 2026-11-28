@@ -67,7 +67,7 @@ export async function requestWrite(ctx: Ctx, tool: string, raw: unknown): Promis
   const mode = await getWriteMode(ctx)
   if (mode === 'off') {
     throw new CoreError(
-      'Write access is off. The user can allow it in Uni Tracker → MCP (write access “Ask” or “On”).',
+      'Write access is off. The user can allow it in Uni Logbook → MCP (write access “Ask” or “On”).',
     )
   }
   const session: McpSession = {

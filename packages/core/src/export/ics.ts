@@ -99,7 +99,7 @@ export function eventsToIcs(
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Uni Tracker//Calendar//EN',
+    'PRODID:-//Uni Logbook//Calendar//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeText(opts.name)}`,
@@ -109,7 +109,7 @@ export function eventsToIcs(
     if (e.end && opts.spans) {
       lines.push(
         ...vevent(
-          `${e.id}@uni-tracker`,
+          `${e.id}@uni-logbook`,
           stamp,
           `${spanTitle(e)}${who}`,
           e,
@@ -121,7 +121,7 @@ export function eventsToIcs(
     }
     lines.push(
       ...vevent(
-        `${e.id}@uni-tracker`,
+        `${e.id}@uni-logbook`,
         stamp,
         `${partTitle(e, 'start')}${who}`,
         e,
@@ -132,7 +132,7 @@ export function eventsToIcs(
     if (e.end) {
       lines.push(
         ...vevent(
-          `${e.id}-closes@uni-tracker`,
+          `${e.id}-closes@uni-logbook`,
           stamp,
           `${partTitle(e, 'end')}${who}`,
           e,

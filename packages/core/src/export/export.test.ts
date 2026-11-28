@@ -212,7 +212,7 @@ describe('restore', () => {
     plain.exec('CREATE TABLE x (a)')
     plain.close()
     await expect(restoreDatabase({ tracker, from: other, backupsDir: backups })).rejects.toThrow(
-      /not a Uni Tracker database/,
+      /not a Uni Logbook database/,
     )
     expect((await listPrograms(ctx)).map((p) => p.university)).toEqual(['Current University'])
     expect(listBackups(backups)).toHaveLength(0)

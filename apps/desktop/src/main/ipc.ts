@@ -161,7 +161,7 @@ export function registerIpc(ctx: IpcContext): void {
         title: 'Restore from Backup',
         defaultPath: ctx.backupsDir,
         properties: ['openFile'],
-        filters: [{ name: 'Uni Tracker database', extensions: ['db', 'sqlite'] }],
+        filters: [{ name: 'Uni Logbook database', extensions: ['db', 'sqlite'] }],
       })
       return path ? restoreFrom(path) : null
     },
@@ -207,7 +207,7 @@ export function registerIpc(ctx: IpcContext): void {
       const path = await saveDialog(sender, {
         title: 'Export Template',
         defaultPath: `${safeFileName(file.template.name)}.uni-template.json`,
-        filters: [{ name: 'Uni Tracker template', extensions: ['json'] }],
+        filters: [{ name: 'Uni Logbook template', extensions: ['json'] }],
       })
       if (!path) return { saved: false }
       await writeFile(path, `${JSON.stringify(file, null, 2)}\n`, 'utf8')
@@ -217,7 +217,7 @@ export function registerIpc(ctx: IpcContext): void {
       const path = await openDialog(sender, {
         title: 'Import Template',
         properties: ['openFile'],
-        filters: [{ name: 'Uni Tracker template', extensions: ['json'] }],
+        filters: [{ name: 'Uni Logbook template', extensions: ['json'] }],
       })
       if (!path) return null
       if ((await stat(path)).size > MAX_TEMPLATE_FILE_BYTES) {
@@ -304,11 +304,11 @@ export function registerIpc(ctx: IpcContext): void {
       if (events.length === 0) throw new core.CoreError('No events to export')
       const path = await saveDialog(sender, {
         title: 'Export Calendar',
-        defaultPath: `Uni Tracker calendar ${fileStamp()}.ics`,
+        defaultPath: `Uni Logbook calendar ${fileStamp()}.ics`,
         filters: [{ name: 'iCalendar', extensions: ['ics'] }],
       })
       if (!path) return { saved: false }
-      const ics = core.eventsToIcs(events, { name: 'Uni Tracker', spans, now: new Date() })
+      const ics = core.eventsToIcs(events, { name: 'Uni Logbook', spans, now: new Date() })
       await writeFile(path, ics, 'utf8')
       return { saved: true, path }
     },
@@ -382,7 +382,7 @@ export function registerIpc(ctx: IpcContext): void {
     'export:json': async (_input, sender) => {
       const path = await saveDialog(sender, {
         title: 'Export All Data as JSON',
-        defaultPath: `Uni Tracker dump ${fileStamp()}.json`,
+        defaultPath: `Uni Logbook dump ${fileStamp()}.json`,
         filters: [{ name: 'JSON', extensions: ['json'] }],
       })
       if (!path) return { saved: false }

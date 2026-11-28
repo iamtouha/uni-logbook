@@ -213,10 +213,10 @@ describe('resolveDbPath', () => {
   it('prefers TRACKER_DB and falls back to the app data folder', () => {
     expect(resolveDbPath({ TRACKER_DB: '/tmp/x.db' })).toBe('/tmp/x.db')
     expect(resolveDbPath({}, 'darwin')).toMatch(
-      /Library\/Application Support\/Uni Tracker\/tracker\.db$/,
+      /Library\/Application Support\/Uni Logbook\/tracker\.db$/,
     )
     expect(resolveDbPath({ APPDATA: 'C:\\Users\\me\\AppData\\Roaming' }, 'win32')).toBe(
-      'C:\\Users\\me\\AppData\\Roaming\\Uni Tracker\\tracker.db',
+      'C:\\Users\\me\\AppData\\Roaming\\Uni Logbook\\tracker.db',
     )
   })
 })

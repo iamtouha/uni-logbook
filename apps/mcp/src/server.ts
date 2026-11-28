@@ -1,4 +1,4 @@
-// The Uni Tracker MCP server: a thin layer over @uni/core. Tools, write modes,
+// The Uni Logbook MCP server: a thin layer over @uni/core. Tools, write modes,
 // change logging and undo all live in core; this file only registers them and
 // turns results into MCP content.
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -23,7 +23,7 @@ import {
 } from '@uni/core'
 import { calendarMarkdown, programMarkdown } from './markdown.ts'
 
-export const SERVER_NAME = 'uni-tracker'
+export const SERVER_NAME = 'uni-logbook'
 export const SERVER_VERSION = '0.1.0'
 
 export type ServerOptions = {
@@ -92,7 +92,7 @@ function writeText(o: WriteOutcome): string {
     case 'preview':
       return `Preview — ${o.summary}. Nothing changed; call again with confirm: true to apply.\n${json(o.result)}`
     case 'pending':
-      return `Queued for approval in Uni Tracker — ${o.summary}. The user approves or rejects it in the app (MCP → Pending). Change id ${o.id}; check it with get_change_status.`
+      return `Queued for approval in Uni Logbook — ${o.summary}. The user approves or rejects it in the app (MCP → Pending). Change id ${o.id}; check it with get_change_status.`
     case 'applied':
       return `Done — ${o.summary}. Change id ${o.id} (the user can undo it in the app).\n${json(o.result)}`
   }
@@ -104,7 +104,7 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
       instructions:
-        "Uni Tracker: the user's university applications (programs, custom requirement fields, dates, professor outreach, recommendation letters, checklists). Dates are stored in the university's time zone and returned converted to the user's. Writes may need the user's approval in the app (write mode ask); values you write are unverified unless you give a sourceUrl and verified: true. There are no delete tools.",
+        "Uni Logbook: the user's university applications (programs, custom requirement fields, dates, professor outreach, recommendation letters, checklists). Dates are stored in the university's time zone and returned converted to the user's. Writes may need the user's approval in the app (write mode ask); values you write are unverified unless you give a sourceUrl and verified: true. There are no delete tools.",
     },
   )
   const ctx = (): Ctx => ({

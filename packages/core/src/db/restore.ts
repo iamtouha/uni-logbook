@@ -37,7 +37,7 @@ export function checkBackupFile(path: string): BackupCheck {
       ).map((r) => r.name),
     )
     if (!tables.has('__migrations') || !tables.has('program')) {
-      throw new CoreError('That file is not a Uni Tracker database')
+      throw new CoreError('That file is not a Uni Logbook database')
     }
     const tags = (
       src.prepare('SELECT tag FROM __migrations ORDER BY tag').all() as { tag: string }[]
