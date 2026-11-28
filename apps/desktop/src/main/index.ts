@@ -14,6 +14,9 @@ import {
   backupsDirFor,
   countdownText,
   createBackup,
+  digest,
+  digestSummaryLine,
+  DIGEST_NOTIFICATION_SETTING,
   ensureStarterTemplate,
   syncDocumentChecklists,
   eventViews,
@@ -26,6 +29,7 @@ import {
   setSetting,
   type BackupInfo,
   type Ctx,
+  type Digest,
   type DueReminder,
 } from '@uni/core'
 import { DATA_CHANGED_EVENT } from '../shared/channels.ts'
@@ -133,6 +137,13 @@ function showReminders(due: DueReminder[]): void {
   }
 }
 
+function showDigest(d: Digest): void {
+  if (!Notification.isSupported()) return
+  const n = new Notification({ title: 'Today', body: digestSummaryLine(d) })
+  n.on('click', () => focusApp({ screen: 'digest' }))
+  n.show()
+}
+
 /** Fired reminder keys, in a small JSON file next to the database (not in it: no change_log noise). */
 function firedStore(path: string): FiredStore {
   return {
@@ -218,13 +229,17 @@ void app.whenReady().then(async () => {
   const liveCalendar = createLiveCalendar(join(dataFolder, 'calendar.ics'), () => eventViews(ui()))
   const notificationsEnabled = async () =>
     (await getSetting<boolean>(ui(), 'notifications_enabled')) !== false
+  const digestEnabled = async () =>
+    (await getSetting<boolean>(ui(), DIGEST_NOTIFICATION_SETTING)) !== false
   const scheduler = createReminderScheduler({
     load: async () => ({ enabled: await notificationsEnabled(), ...(await reminderSource(ui())) }),
     notify: showReminders,
+    digest: { enabled: digestEnabled, load: () => digest(ui()), notify: showDigest },
     store: firedStore(join(dataFolder, 'reminders-fired.json')),
   })
   const reminderSettings = async (): Promise<ReminderSettings> => ({
     notificationsEnabled: await notificationsEnabled(),
+    digestEnabled: await digestEnabled(),
     openAtLogin: app.getLoginItemSettings().openAtLogin,
     notificationsSupported: Notification.isSupported(),
   })
@@ -301,8 +316,9 @@ void app.whenReady().then(async () => {
     },
     reminders: {
       get: reminderSettings,
-      set: async ({ notificationsEnabled: on, openAtLogin }) => {
+      set: async ({ notificationsEnabled: on, digestEnabled: daily, openAtLogin }) => {
         if (on !== undefined) await setSetting(ui(), 'notifications_enabled', on)
+        if (daily !== undefined) await setSetting(ui(), DIGEST_NOTIFICATION_SETTING, daily)
         if (openAtLogin !== undefined) app.setLoginItemSettings({ openAtLogin })
         return reminderSettings()
       },

@@ -4,6 +4,7 @@ import type {
   checklistItem,
   contact,
   dateEvent,
+  expense,
   fieldDefinition,
   fieldValue,
   letterRequest,
@@ -37,6 +38,7 @@ export type Outreach = typeof outreach.$inferSelect
 export type Recommender = typeof recommender.$inferSelect
 export type LetterRequest = typeof letterRequest.$inferSelect
 export type Profile = typeof myProfile.$inferSelect
+export type Expense = typeof expense.$inferSelect
 
 /** One row of the Programs table. */
 export type ProgramListItem = Program & {
@@ -280,3 +282,55 @@ export type ApproveResult =
   | { status: 'failed'; id: string; error: string }
 
 export type McpStatus = { mode: McpWriteMode; pending: number }
+
+// ── Spending ───────────────────────────────────────────────────────────────
+
+export type ExpenseView = Expense & {
+  program: ProgramRef | null
+  /** Amount in the home currency, or null without a home currency or a rate. */
+  homeAmount: number | null
+  /** Home-zone days until a planned expense is due (negative = overdue); null otherwise. */
+  daysLeft: number | null
+  overdue: boolean
+}
+
+export type SpendingTotals = { paid: number; planned: number }
+
+export type SpendingSummary = SpendingTotals & {
+  homeCurrency: string | null
+  budget: number | null
+  /** Budget less paid and planned; null without a budget or a home currency. */
+  remaining: number | null
+  /** Converted amounts by category, largest first. */
+  byCategory: (SpendingTotals & { category: string })[]
+  /** Converted amounts by program (null = not tied to a program), largest first. */
+  byProgram: (SpendingTotals & { program: ProgramRef | null })[]
+  /** Amounts that could not be converted, by currency. */
+  unconverted: (SpendingTotals & { currency: string })[]
+  /** Currencies in use with no rate to the home currency. */
+  missingRates: string[]
+  count: number
+  overdue: number
+}
+
+// ── Daily digest ───────────────────────────────────────────────────────────
+
+export type Digest = {
+  homeTimezone: string
+  today: string
+  days: number
+  /** Dates (and windows closing) today, home zone. */
+  dueToday: DashboardItem[]
+  /** Dates in the next `days` days after today. */
+  upcoming: DashboardItem[]
+  /** Planned expenses past their due date. */
+  overduePayments: ExpenseView[]
+  overdueFollowUps: OutreachView[]
+  missingLetters: MissingLetters[]
+  /** Upcoming dates still unverified, estimated or with an assumed zone. */
+  unverifiedDates: number
+  /** MCP changes waiting for my approval. */
+  pendingChanges: number
+  /** Nothing above needs attention (unverified dates alone do not count). */
+  isEmpty: boolean
+}

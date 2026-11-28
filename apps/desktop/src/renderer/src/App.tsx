@@ -3,6 +3,7 @@ import { CalendarScreen } from './calendar/CalendarScreen.tsx'
 import { CommandPalette, shortcutLabel } from './CommandPalette.tsx'
 import { DashboardScreen } from './dashboard/DashboardScreen.tsx'
 import { DatabaseScreen } from './DatabaseScreen.tsx'
+import { DigestScreen } from './digest/DigestScreen.tsx'
 import { call, useQuery } from './lib/api.ts'
 import { NavProvider, useNav, type Route } from './lib/nav.tsx'
 import { RecommendersScreen } from './letters/RecommendersScreen.tsx'
@@ -11,6 +12,7 @@ import { McpScreen } from './mcp/McpScreen.tsx'
 import { OutreachScreen } from './outreach/OutreachScreen.tsx'
 import { ProgramScreen } from './program/ProgramScreen.tsx'
 import { ProgramsScreen } from './programs/ProgramsScreen.tsx'
+import { SpendingScreen } from './spending/SpendingScreen.tsx'
 import { cx, IconButton } from './ui/controls.tsx'
 import {
   IconCalendar,
@@ -22,7 +24,9 @@ import {
   IconPlug,
   IconPrograms,
   IconSearch,
+  IconSun,
   IconView,
+  IconWallet,
 } from './ui/icons.tsx'
 
 export function App() {
@@ -46,7 +50,7 @@ function NotificationNavigation() {
     const take = () =>
       void call('app:takeNavigation').then((n) => {
         if (n && 'programId' in n) go({ name: 'program', id: n.programId, tab: 'dates' })
-        if (n && 'screen' in n) go({ name: 'mcp' })
+        if (n && 'screen' in n) go({ name: n.screen })
       })
     take()
     window.addEventListener('focus', take)
@@ -60,6 +64,8 @@ function Screen() {
   switch (route.name) {
     case 'dashboard':
       return <DashboardScreen />
+    case 'digest':
+      return <DigestScreen />
     case 'calendar':
       return <CalendarScreen />
     case 'programs':
@@ -70,6 +76,8 @@ function Screen() {
       return <OutreachScreen key={route.outreachId ?? ''} outreachId={route.outreachId} />
     case 'recommenders':
       return <RecommendersScreen />
+    case 'spending':
+      return <SpendingScreen key={String(route.add ?? false)} add={route.add} />
     case 'library':
       return <LibraryScreen tab={route.tab} templateId={route.templateId} />
     case 'mcp':
@@ -118,6 +126,7 @@ function Sidebar({ onSearch }: { onSearch: () => void }) {
   const programs = useQuery('programs:list', {})
   const outreach = useQuery('outreach:list', {})
   const mcp = useQuery('mcp:status')
+  const spending = useQuery('spending:summary', {})
   const isPrograms = (route.name === 'programs' && !route.viewId) || route.name === 'program'
 
   return (
@@ -139,6 +148,9 @@ function Sidebar({ onSearch }: { onSearch: () => void }) {
             icon={<IconGauge />}
           >
             Dashboard
+          </NavItem>
+          <NavItem to={{ name: 'digest' }} active={route.name === 'digest'} icon={<IconSun />}>
+            Today
           </NavItem>
           <NavItem
             to={{ name: 'calendar' }}
@@ -169,6 +181,14 @@ function Sidebar({ onSearch }: { onSearch: () => void }) {
             icon={<IconPeople />}
           >
             Recommenders
+          </NavItem>
+          <NavItem
+            to={{ name: 'spending' }}
+            active={route.name === 'spending'}
+            icon={<IconWallet />}
+            count={spending.data?.overdue || undefined}
+          >
+            Spending
           </NavItem>
         </div>
         <div className="flex flex-col gap-px">

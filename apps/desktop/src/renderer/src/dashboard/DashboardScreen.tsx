@@ -11,7 +11,9 @@ import {
   zonedInstant,
   type Dashboard,
   type DashboardItem,
+  formatMoney,
 } from '@uni/core/shared'
+import { eventRoute } from '../digest/DigestScreen.tsx'
 import { useQuery } from '../lib/api.ts'
 import { KindDot, UnverifiedBadge, URGENCY_COLORS, When } from '../lib/events.tsx'
 import { STAGE_LABELS } from '../lib/labels.ts'
@@ -83,6 +85,7 @@ export function DashboardScreen() {
             <OpensThisMonth d={d} />
             <OverdueFollowUps d={d} />
             <MissingLetters d={d} />
+            <Spending />
             <Pipeline d={d} onTagField={pickTagField} />
           </aside>
         </div>
@@ -170,16 +173,10 @@ function Upcoming({ d }: { d: Dashboard }) {
                 <button
                   key={`${e.id}-${i.part}`}
                   type="button"
-                  onClick={() =>
-                    e.outreachId
-                      ? nav.go({ name: 'outreach', outreachId: e.outreachId })
-                      : e.programId &&
-                        nav.go({
-                          name: 'program',
-                          id: e.programId,
-                          tab: e.letterRequestId ? 'letters' : 'dates',
-                        })
-                  }
+                  onClick={() => {
+                    const r = eventRoute(e)
+                    if (r) nav.go(r)
+                  }}
                   className="flex w-full items-start gap-3 border-b border-line-soft px-4 py-2 text-left hover:bg-accent-soft"
                 >
                   <span className="flex w-[84px] shrink-0 flex-col">
@@ -445,6 +442,53 @@ function MissingLetters({ d }: { d: Dashboard }) {
           ))}
         </div>
       )}
+    </Panel>
+  )
+}
+
+function Spending() {
+  const nav = useNav()
+  const q = useQuery('spending:summary', {})
+  const s = q.data
+  if (!s || s.count === 0) return null
+  const money = (n: number) => (s.homeCurrency ? formatMoney(n, s.homeCurrency) : '—')
+  const rows: [string, string, string?][] = [
+    ['Paid', money(s.paid)],
+    ['Planned', money(s.planned)],
+  ]
+  if (s.remaining !== null)
+    rows.push([
+      'Remaining of budget',
+      money(s.remaining),
+      s.remaining < 0 ? 'var(--color-danger-ink)' : undefined,
+    ])
+  return (
+    <Panel
+      title="Spending"
+      actions={s.overdue > 0 && <Badge tone="red">{s.overdue} overdue</Badge>}
+    >
+      <button
+        type="button"
+        onClick={() => nav.go({ name: 'spending' })}
+        className="flex flex-col rounded-lg border border-line bg-surface text-left hover:bg-accent-soft"
+      >
+        {rows.map(([label, value, tone]) => (
+          <span
+            key={label}
+            className="flex items-center gap-2 border-b border-line-soft px-3 py-1.5 last:border-b-0"
+          >
+            <span className="flex-1 text-xs text-ink-2">{label}</span>
+            <span className="font-medium tabular-nums" style={{ color: tone }}>
+              {value}
+            </span>
+          </span>
+        ))}
+        {s.unconverted.length > 0 && (
+          <span className="px-3 py-1.5 text-xs text-ink-3">
+            {s.homeCurrency ? `No rate for ${s.missingRates.join(', ')}` : 'No home currency set'}
+          </span>
+        )}
+      </button>
     </Panel>
   )
 }

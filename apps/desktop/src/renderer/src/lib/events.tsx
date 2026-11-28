@@ -25,6 +25,7 @@ export const KIND_COLORS: Record<DateEventKind, string> = {
   decision_expected: '#5f7d8e',
   offer_response: '#c2307a',
   follow_up: '#8e8e93',
+  payment_due: '#6b8e23',
   custom: '#6e6e73',
 }
 

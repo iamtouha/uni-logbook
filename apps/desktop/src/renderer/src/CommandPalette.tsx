@@ -20,6 +20,8 @@ import {
   IconLayers,
   IconMail,
   IconPeople,
+  IconSun,
+  IconWallet,
   IconPlug,
   IconPlus,
   IconPrograms,
@@ -42,10 +44,12 @@ type Item = { id: string; label: string; detail?: string; icon: ReactNode; run: 
 
 const SCREENS: { label: string; route: Route; icon: ReactNode }[] = [
   { label: 'Dashboard', route: { name: 'dashboard' }, icon: <IconGauge /> },
+  { label: 'Today', route: { name: 'digest' }, icon: <IconSun /> },
   { label: 'Calendar', route: { name: 'calendar' }, icon: <IconCalendar /> },
   { label: 'Programs', route: { name: 'programs' }, icon: <IconPrograms /> },
   { label: 'Outreach', route: { name: 'outreach' }, icon: <IconMail /> },
   { label: 'Recommenders', route: { name: 'recommenders' }, icon: <IconPeople /> },
+  { label: 'Spending', route: { name: 'spending' }, icon: <IconWallet /> },
   { label: 'Fields & Templates', route: { name: 'library' }, icon: <IconLayers /> },
   { label: 'MCP', route: { name: 'mcp' }, icon: <IconPlug /> },
   { label: 'Database', route: { name: 'database' }, icon: <IconDatabase /> },
@@ -153,6 +157,16 @@ function Palette({
           setMode('addDate')
           setQuery('')
           setActive(0)
+        },
+      },
+      {
+        id: 'add-expense',
+        label: 'Add Expense…',
+        detail: 'A fee or cost, planned or paid',
+        icon: <IconWallet />,
+        run: () => {
+          onClose()
+          go({ name: 'spending', add: true })
         },
       },
       ...SCREENS.map<Item>((s) => ({

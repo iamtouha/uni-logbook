@@ -61,6 +61,14 @@ function readSummary(name: string, r: unknown): string {
       const n = (k: string) => (o[k] as unknown[]).length
       return `${n('overdueFollowUps')} overdue follow-up(s), ${n('missingLetters')} program(s) missing letters, ${n('eligibilityFailures')} eligibility failure(s), ${n('unverifiedValues')} program(s) with unverified values, ${n('unverifiedDates')} unverified date(s)`
     }
+    case 'list_expenses':
+      return `${(r as unknown[]).length} expense(s)`
+    case 'spending_summary':
+      return o.homeCurrency
+        ? `Paid ${String(o.paid)} ${String(o.homeCurrency)}, planned ${String(o.planned)} ${String(o.homeCurrency)}`
+        : 'No home currency set: totals are by currency'
+    case 'get_digest':
+      return `Digest for ${String(o.today)}`
     case 'list_fields':
     case 'list_templates':
       return `${(r as unknown[]).length} ${name === 'list_fields' ? 'field(s)' : 'template(s)'}`
@@ -262,6 +270,20 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
           'Give me my weekly application review: (1) what is due in the next 14 days, soonest first; (2) overdue follow-ups and missing letters, with the next action for each; (3) eligibility problems; (4) unverified values and dates I should check, most urgent first. Be brief.',
           `\nUpcoming:\n${json(upcoming)}`,
           `\nNeeds attention:\n${json(missing)}`,
+        ].join('\n'),
+      )
+    },
+  )
+
+  server.registerPrompt(
+    'daily_briefing',
+    { description: "Today's digest turned into a short plan for the day" },
+    async () => {
+      const d = (await READ_OPS.get_digest.run(ctx(), {})) as { markdown: string }
+      return user(
+        [
+          "Here is today's digest from my application tracker. Turn it into a short plan for today: the few things to do first and why (deadlines in my time zone, overdue payments and follow-ups, missing letters), then anything that can wait. Be brief.",
+          `\n${d.markdown}`,
         ].join('\n'),
       )
     },

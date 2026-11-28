@@ -554,6 +554,7 @@ function Legend({ colorField, homeTz }: { colorField: FieldDefinition | null; ho
           'interview',
           'decision_expected',
           'follow_up',
+          'payment_due',
         ] as DateEventKind[]
       ).map((k) => ({ label: DATE_KIND_LABELS[k], color: KIND_COLORS[k] }))
   entries.push({ label: '⚠ Overdue follow-up · missing letters', color: WARNING_COLOR })

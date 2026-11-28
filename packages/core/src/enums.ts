@@ -49,6 +49,9 @@ export const REPLY_STATUSES = ['waiting', 'positive', 'no_funding', 'negative', 
 
 export const LETTER_STATUSES = ['pending', 'invited', 'submitted', 'confirmed'] as const
 
+/** A fee is planned (still to pay) or paid. */
+export const EXPENSE_STATUSES = ['planned', 'paid'] as const
+
 export const CHECKLIST_STATUSES = ['todo', 'in_progress', 'done', 'not_needed'] as const
 
 export const FIELD_TYPES = [
@@ -88,6 +91,7 @@ export const DATE_EVENT_KINDS = [
   'decision_expected',
   'offer_response',
   'follow_up',
+  'payment_due',
   'custom',
 ] as const
 
@@ -107,6 +111,7 @@ export type TuitionPeriod = (typeof TUITION_PERIODS)[number]
 export type Stage = (typeof STAGES)[number]
 export type ReplyStatus = (typeof REPLY_STATUSES)[number]
 export type LetterStatus = (typeof LETTER_STATUSES)[number]
+export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number]
 export type ChecklistStatus = (typeof CHECKLIST_STATUSES)[number]
 export type FieldType = (typeof FIELD_TYPES)[number]
 export type PolicyValue = (typeof POLICY_VALUES)[number]

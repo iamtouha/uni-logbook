@@ -50,7 +50,11 @@ function RemindersGroup() {
   const live = useQuery('calendar:liveFile')
   const [error, setError] = useState<string | null>(null)
   const s = settings.data
-  const set = (patch: { notificationsEnabled?: boolean; openAtLogin?: boolean }) => {
+  const set = (patch: {
+    notificationsEnabled?: boolean
+    digestEnabled?: boolean
+    openAtLogin?: boolean
+  }) => {
     setError(null)
     mutate('reminders:setSettings', patch).catch((err: unknown) => setError(errorMessage(err)))
   }
@@ -77,6 +81,19 @@ function RemindersGroup() {
           checked={s?.notificationsEnabled ?? false}
           disabled={!s}
           onChange={(e) => set({ notificationsEnabled: e.target.checked })}
+        />
+      </ActionRow>
+      <ActionRow
+        title="Morning digest"
+        hint="One notification at 09:00 my time with what is due today and what is overdue (Today screen). Skipped on quiet days."
+      >
+        <input
+          type="checkbox"
+          aria-label="Morning digest"
+          className="accent-accent"
+          checked={s?.digestEnabled ?? false}
+          disabled={!s?.notificationsEnabled}
+          onChange={(e) => set({ digestEnabled: e.target.checked })}
         />
       </ActionRow>
       <ActionRow
