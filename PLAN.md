@@ -31,7 +31,7 @@ It replaces `Application_Tracker_2027.xlsx`. This file is meant to be read by Cl
 | Layer | Choice | Notes |
 |---|---|---|
 | Shell | **Electron** via **electron-vite**, with TypeScript strict | `contextIsolation: true`, `nodeIntegration: false`, sandboxed renderer |
-| UI | React + Tailwind + shadcn/ui; TanStack Table (grid); **FullCalendar** (`@fullcalendar/react`, MIT core: dayGrid, timeGrid, list) | Native macOS look |
+| UI | React + Tailwind with the app's own native macOS-style controls (`apps/desktop/src/renderer/src/ui`); TanStack Table v9 (grid); **FullCalendar** (`@fullcalendar/react`, MIT core: dayGrid, timeGrid, list) | shadcn/ui dropped: its web look fights the native style |
 | DB | **SQLite via `node:sqlite`** + **Drizzle ORM** (`sqlite-proxy` driver over `node:sqlite`) and drizzle-kit migrations | WAL mode on, because the app and the MCP server open the same file |
 | Validation | `zod`, shared by the IPC layer, forms and MCP tool schemas | |
 | Dates | `date-fns` + `date-fns-tz` | |
@@ -154,6 +154,9 @@ Follow-ups and letter reminders are generated automatically as `date_event` rows
 - `entity`, `entity_id`, `op` (`create | update | delete`), `before` (JSON), `after` (JSON), `undone_at`
 
 Any `mcp` change can be undone from the UI: per change, or "undo everything from this MCP session".
+
+### Saved views
+**saved_view** (`name`, `filter` JSON: built-in filters plus custom-field filters `{key, op, value}`, `columns` JSON: column ids with custom fields as `field:<key>`, `sort` JSON, `sort_order`).
 
 ### Settings
 Key/value rows: follow-up days (10), notifications on/off, MCP write access (off / ask in-app / on; default **ask**). The home time zone lives on `my_profile`.

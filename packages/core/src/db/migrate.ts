@@ -24,18 +24,33 @@ export function runMigrations(
   const record = sqlite.prepare(`INSERT INTO ${LEDGER} (tag, applied_at) VALUES (?, ?)`)
   const applied: string[] = []
 
-  for (const m of list) {
-    if (done.has(m.tag)) continue
-    sqlite.exec('BEGIN IMMEDIATE')
-    try {
-      sqlite.exec(m.sql)
-      record.run(m.tag, nowIso())
-      sqlite.exec('COMMIT')
-    } catch (err) {
-      sqlite.exec('ROLLBACK')
-      throw new Error(`Migration ${m.tag} failed: ${(err as Error).message}`, { cause: err })
+  // drizzle-kit rebuilds SQLite tables (create new, copy, drop old, rename) and
+  // emits PRAGMA foreign_keys=OFF for it, which SQLite ignores inside a
+  // transaction. So switch foreign keys off around each migration here, and
+  // verify integrity with foreign_key_check before committing.
+  const fkWasOn =
+    (sqlite.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number }).foreign_keys === 1
+  sqlite.exec('PRAGMA foreign_keys = OFF')
+  try {
+    for (const m of list) {
+      if (done.has(m.tag)) continue
+      sqlite.exec('BEGIN IMMEDIATE')
+      try {
+        sqlite.exec(m.sql)
+        const broken = sqlite.prepare('PRAGMA foreign_key_check').all()
+        if (broken.length > 0) {
+          throw new Error(`leaves ${broken.length} broken foreign key reference(s)`)
+        }
+        record.run(m.tag, nowIso())
+        sqlite.exec('COMMIT')
+      } catch (err) {
+        sqlite.exec('ROLLBACK')
+        throw new Error(`Migration ${m.tag} failed: ${(err as Error).message}`, { cause: err })
+      }
+      applied.push(m.tag)
     }
-    applied.push(m.tag)
+  } finally {
+    if (fkWasOn) sqlite.exec('PRAGMA foreign_keys = ON')
   }
 
   return { applied, total: list.length, latest: list.at(-1)?.tag ?? null }

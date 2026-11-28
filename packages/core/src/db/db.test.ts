@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createBackup, listBackups, BACKUP_KEEP } from './backup.ts'
@@ -83,6 +84,30 @@ describe('openTracker', () => {
         .prepare(`INSERT INTO my_profile (id, created_at, updated_at) VALUES ('other', 'x', 'x')`)
         .run(),
     ).toThrow(/CHECK/)
+  })
+})
+
+describe('upgrading an existing database', () => {
+  it('rebuilds tables without losing rows or breaking foreign keys', async () => {
+    const path = join(dir, 'old.db')
+    const old = new DatabaseSync(path)
+    runMigrations(old, migrations.slice(0, 1))
+    const t = "'2026-01-01T00:00:00.000Z'"
+    old.exec(`
+      INSERT INTO program (id, created_at, updated_at, university, program_name) VALUES ('p1', ${t}, ${t}, 'U', 'P');
+      INSERT INTO field_definition (id, created_at, updated_at, key, label, type) VALUES ('f1', ${t}, ${t}, 'cv', 'CV', 'document');
+      INSERT INTO field_value (id, created_at, updated_at, program_id, field_id, value) VALUES ('v1', ${t}, ${t}, 'p1', 'f1', '{"requirement":"required"}');
+      INSERT INTO checklist_item (id, created_at, updated_at, program_id, title, field_value_id) VALUES ('c1', ${t}, ${t}, 'p1', 'CV', 'v1');
+    `)
+    old.close()
+
+    const upgraded = open(path)
+    expect(upgraded.migrations.applied).toEqual(migrations.slice(1).map((m) => m.tag))
+    expect(describeDatabase(upgraded).foreignKeys).toBe(true)
+    const row = upgraded.sqlite.prepare('SELECT value FROM field_value WHERE id = ?').get('v1')
+    expect(row).toEqual({ value: '{"requirement":"required"}' })
+    expect(upgraded.sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+    upgraded.sqlite.prepare("UPDATE field_value SET value = NULL WHERE id = 'v1'").run()
   })
 })
 

@@ -28,6 +28,8 @@ import {
   STAGES,
   TUITION_PERIODS,
 } from '../enums.ts'
+import type { DateEventKind, DegreeLevel } from '../enums.ts'
+import type { ProgramFilter } from '../shared/schemas.ts'
 
 const notDeleted = sql`deleted_at IS NULL`
 
@@ -187,7 +189,7 @@ export const letterRequest = sqliteTable(
 // ── Custom fields and templates ────────────────────────────────────────────
 
 export type SelectOption = { value: string; label: string }
-export type AppliesTo = { degreeLevel?: string[]; country?: string[] }
+export type AppliesTo = { degreeLevel?: DegreeLevel[]; country?: string[] }
 
 export const fieldDefinition = sqliteTable(
   'field_definition',
@@ -222,7 +224,8 @@ export const fieldValue = sqliteTable(
     fieldId: text('field_id')
       .notNull()
       .references(() => fieldDefinition.id),
-    value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
+    /** NULL = the field is attached to the program but has no value yet. */
+    value: text('value', { mode: 'json' }).$type<unknown>(),
     sourceUrl: text('source_url'),
     verified: bool('verified'),
     checkedAt: text('checked_at'),
@@ -256,7 +259,7 @@ export type TemplateItems = {
   fields: { key: string; defaultValue?: unknown }[]
   checklist: { title: string; link?: string }[]
   dates: {
-    kind: string
+    kind: DateEventKind
     label?: string
     month: number
     day: number
@@ -399,6 +402,27 @@ export const changeLog = sqliteTable(
   ],
 )
 
+// ── Saved views (Programs table) ───────────────────────────────────────────
+
+export const savedView = sqliteTable('saved_view', {
+  ...base(),
+  name: text('name').notNull(),
+  filter: text('filter', { mode: 'json' })
+    .$type<ProgramFilter>()
+    .notNull()
+    .default(sql`'{}'`),
+  /** Visible column ids, in order. Built-ins by name, custom fields as 'field:<key>'. */
+  columns: text('columns', { mode: 'json' })
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'`),
+  sort: text('sort', { mode: 'json' })
+    .$type<{ id: string; desc: boolean }[]>()
+    .notNull()
+    .default(sql`'[]'`),
+  sortOrder: integer('sort_order').notNull().default(0),
+})
+
 /** Tables that exist in the database, in creation order (used by tests and diagnostics). */
 export const TABLE_NAMES = [
   'program',
@@ -417,4 +441,5 @@ export const TABLE_NAMES = [
   'my_profile',
   'setting',
   'change_log',
+  'saved_view',
 ] as const

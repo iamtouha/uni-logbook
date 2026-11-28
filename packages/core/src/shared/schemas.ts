@@ -1,0 +1,388 @@
+// zod input schemas shared by the desktop IPC layer, forms and (phase 5) MCP
+// tools. Web-safe: no Node imports, so the renderer can use them too.
+import { z } from 'zod'
+import {
+  CHECKLIST_STATUSES,
+  DATE_EVENT_KINDS,
+  DEGREE_LEVELS,
+  FIELD_TYPES,
+  FUNDING_MODELS,
+  POLICY_VALUES,
+  PROGRAM_TYPES,
+  STAGES,
+  TUITION_PERIODS,
+  type FieldType,
+} from '../enums.ts'
+
+// ── Primitives ─────────────────────────────────────────────────────────────
+
+export const Id = z.uuid()
+export const IsoDate = z.iso.date()
+export const WallTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm (24-hour)')
+export const HttpUrl = z.url({ protocol: /^https?$/, message: 'Use an http(s) link' })
+export const Currency = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code, e.g. USD')
+
+export function isValidTimezone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz })
+    return tz.includes('/') || tz === 'UTC'
+  } catch {
+    return false
+  }
+}
+export const Timezone = z.string().refine(isValidTimezone, 'Use an IANA time zone, e.g. Asia/Dhaka')
+
+const text = (max: number) => z.string().trim().max(max)
+const optText = (max = 500) => text(max).nullish()
+
+/** Field keys: lower-case slug, starts with a letter. */
+export const FieldKey = z
+  .string()
+  .regex(/^[a-z][a-z0-9_]{0,49}$/, 'Lower-case letters, digits and _ only, starting with a letter')
+
+/** 'global' or 'program:<uuid>' (a one-off field). */
+export const FieldScope = z.union([
+  z.literal('global'),
+  z.string().regex(/^program:[0-9a-f-]{36}$/, 'Scope is global or program:<id>'),
+])
+
+// ── Programs ───────────────────────────────────────────────────────────────
+
+const programFields = {
+  university: text(200).min(1, 'University is required'),
+  department: optText(200),
+  programName: text(300).min(1, 'Program name is required'),
+  country: optText(100),
+  city: optText(100),
+  degree: optText(60),
+  programType: z.enum(PROGRAM_TYPES),
+  degreeLevel: z.enum(DEGREE_LEVELS),
+  intake: optText(60),
+  intakeStart: IsoDate.nullish(),
+  languageOfInstruction: optText(60),
+  durationMonths: z.int().min(0).max(240).nullish(),
+  programUrl: HttpUrl.nullish(),
+  portalUrl: HttpUrl.nullish(),
+  portalUsername: optText(200),
+  tuitionAmount: z.number().nonnegative().nullish(),
+  tuitionCurrency: Currency.nullish(),
+  tuitionPeriod: z.enum(TUITION_PERIODS).nullish(),
+  fundingModel: z.enum(FUNDING_MODELS),
+  fundingNotes: optText(5000),
+  priority: z.int().min(1).max(5),
+  tags: z.array(text(50).min(1)).max(50),
+  notes: optText(100_000),
+  stage: z.enum(STAGES),
+}
+
+export const ProgramCreate = z.strictObject({
+  ...programFields,
+  programType: programFields.programType.optional(),
+  degreeLevel: programFields.degreeLevel.optional(),
+  fundingModel: programFields.fundingModel.optional(),
+  priority: programFields.priority.optional(),
+  tags: programFields.tags.optional(),
+  stage: programFields.stage.optional(),
+})
+export type ProgramCreate = z.infer<typeof ProgramCreate>
+
+export const ProgramPatch = z.strictObject(programFields).partial()
+export type ProgramPatch = z.infer<typeof ProgramPatch>
+
+export const ProgramUpdate = z.strictObject({ id: Id, patch: ProgramPatch })
+
+export const RankingInput = z.strictObject({
+  programId: Id,
+  system: text(50).min(1, 'Ranking system is required'),
+  year: z.int().min(1900).max(2200).nullish(),
+  rankText: text(30).min(1, 'Rank is required'),
+})
+export type RankingInput = z.infer<typeof RankingInput>
+export const RankingUpdate = z.strictObject({
+  id: Id,
+  patch: RankingInput.omit({ programId: true }).partial(),
+})
+
+// ── Program list filters ───────────────────────────────────────────────────
+
+export const FIELD_FILTER_OPS = ['eq', 'neq', 'contains', 'empty', 'not_empty', 'gt', 'lt'] as const
+export const FieldFilter = z.strictObject({
+  key: FieldKey,
+  op: z.enum(FIELD_FILTER_OPS),
+  value: z.union([z.string(), z.number(), z.boolean()]).optional(),
+})
+export type FieldFilter = z.infer<typeof FieldFilter>
+
+export const ProgramFilter = z.strictObject({
+  text: z.string().trim().max(200).optional(),
+  stage: z.array(z.enum(STAGES)).optional(),
+  degreeLevel: z.array(z.enum(DEGREE_LEVELS)).optional(),
+  programType: z.array(z.enum(PROGRAM_TYPES)).optional(),
+  country: z.array(z.string()).optional(),
+  fields: z.array(FieldFilter).max(20).optional(),
+})
+export type ProgramFilter = z.infer<typeof ProgramFilter>
+
+export const SavedViewInput = z.strictObject({
+  name: text(80).min(1, 'Name the view'),
+  filter: ProgramFilter.default({}),
+  columns: z.array(z.string().max(80)).max(100).default([]),
+  sort: z
+    .array(z.strictObject({ id: z.string().max(80), desc: z.boolean() }))
+    .max(5)
+    .default([]),
+})
+export type SavedViewInput = z.input<typeof SavedViewInput>
+export const SavedViewUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject({
+    name: text(80).min(1).optional(),
+    filter: ProgramFilter.optional(),
+    columns: z.array(z.string().max(80)).max(100).optional(),
+    sort: z
+      .array(z.strictObject({ id: z.string().max(80), desc: z.boolean() }))
+      .max(5)
+      .optional(),
+    sortOrder: z.int().optional(),
+  }),
+})
+
+// ── Field definitions ──────────────────────────────────────────────────────
+
+export const SelectOption = z.strictObject({
+  value: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .regex(/^[^\s:]+$/, 'Option values cannot contain spaces or ":"'),
+  label: text(100).min(1),
+})
+
+export const AppliesTo = z.strictObject({
+  degreeLevel: z.array(z.enum(DEGREE_LEVELS)).optional(),
+  country: z.array(z.string().trim().min(1)).optional(),
+})
+
+/** Field types whose value can be shown as a key:value tag. */
+export const TAGGABLE_TYPES: readonly FieldType[] = [
+  'select',
+  'multi_select',
+  'policy',
+  'boolean',
+  'text',
+  'number',
+  'count',
+]
+
+const fieldDefinitionFields = {
+  key: FieldKey,
+  label: text(100).min(1, 'Label is required'),
+  group: text(60).min(1).default('Other'),
+  helpText: optText(1000),
+  type: z.enum(FIELD_TYPES),
+  options: z.array(SelectOption).max(100).nullish(),
+  appliesTo: AppliesTo.default({}),
+  showInTable: z.boolean().default(false),
+  showAsTag: z.boolean().default(false),
+  sortOrder: z.int().default(0),
+  scope: FieldScope.default('global'),
+}
+
+function checkDefinition(
+  d: { type: FieldType; options?: { value: string }[] | null; showAsTag?: boolean },
+  ctx: z.RefinementCtx,
+) {
+  const needsOptions = d.type === 'select' || d.type === 'multi_select'
+  if (needsOptions && !(d.options && d.options.length > 0)) {
+    ctx.addIssue({ code: 'custom', path: ['options'], message: 'Add at least one option' })
+  }
+  if (!needsOptions && d.options && d.options.length > 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['options'],
+      message: 'Only select fields have options',
+    })
+  }
+  if (d.options) {
+    const seen = new Set<string>()
+    for (const o of d.options) {
+      if (seen.has(o.value)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['options'],
+          message: `Duplicate option "${o.value}"`,
+        })
+      }
+      seen.add(o.value)
+    }
+  }
+  if (d.showAsTag && !TAGGABLE_TYPES.includes(d.type)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['showAsTag'],
+      message: 'This field type cannot be shown as a tag',
+    })
+  }
+}
+
+export const FieldDefinitionInput = z
+  .strictObject(fieldDefinitionFields)
+  .superRefine(checkDefinition)
+export type FieldDefinitionInput = z.input<typeof FieldDefinitionInput>
+
+/** Key and type are fixed once a field exists. */
+export const FieldDefinitionUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject({
+    label: fieldDefinitionFields.label.optional(),
+    group: text(60).min(1).optional(),
+    helpText: fieldDefinitionFields.helpText,
+    options: fieldDefinitionFields.options,
+    appliesTo: AppliesTo.optional(),
+    showInTable: z.boolean().optional(),
+    showAsTag: z.boolean().optional(),
+    sortOrder: z.int().optional(),
+  }),
+})
+
+// ── Field values ───────────────────────────────────────────────────────────
+
+export const TestRequirementValue = z.strictObject({
+  test: text(40).min(1, 'Name the test, e.g. IELTS'),
+  overall: z.number().min(0).nullish(),
+  min_band: z.number().min(0).nullish(),
+  bands: z.record(z.string().trim().min(1).max(20), z.number().min(0)).nullish(),
+  note: optText(300),
+})
+export type TestRequirementValue = z.infer<typeof TestRequirementValue>
+
+export const MoneyValue = z.strictObject({ amount: z.number().nonnegative(), currency: Currency })
+export type MoneyValue = z.infer<typeof MoneyValue>
+
+export const DocumentValue = z.strictObject({
+  requirement: z.enum(POLICY_VALUES),
+  details: optText(300),
+})
+export type DocumentValue = z.infer<typeof DocumentValue>
+
+export const SetFieldValue = z.strictObject({
+  programId: Id,
+  fieldId: Id,
+  /** null = the field is attached to the program but has no value yet. */
+  value: z.unknown(),
+  sourceUrl: HttpUrl.nullish(),
+  verified: z.boolean().optional(),
+  checkedAt: IsoDate.nullish(),
+  isEstimated: z.boolean().optional(),
+  note: optText(1000),
+})
+export type SetFieldValue = z.infer<typeof SetFieldValue>
+
+export const AttachField = z.strictObject({ programId: Id, fieldId: Id })
+
+// ── Templates ──────────────────────────────────────────────────────────────
+
+export const TemplateItems = z.strictObject({
+  fields: z
+    .array(z.strictObject({ key: FieldKey, defaultValue: z.unknown().optional() }))
+    .max(200)
+    .refine((f) => new Set(f.map((x) => x.key)).size === f.length, 'A field appears twice'),
+  checklist: z
+    .array(z.strictObject({ title: text(200).min(1), link: HttpUrl.nullish() }))
+    .max(200)
+    .default([]),
+  dates: z
+    .array(
+      z.strictObject({
+        kind: z.enum(DATE_EVENT_KINDS),
+        label: optText(100),
+        month: z.int().min(1).max(12),
+        day: z.int().min(1).max(31),
+        time: WallTime.nullish(),
+        timezone: Timezone,
+      }),
+    )
+    .max(50)
+    .default([]),
+})
+export type TemplateItemsInput = z.input<typeof TemplateItems>
+
+export const TemplateInput = z.strictObject({
+  name: text(100).min(1, 'Name the template'),
+  description: optText(1000),
+  tags: z.array(text(50).min(1)).max(20).default([]),
+  items: TemplateItems,
+})
+export type TemplateInput = z.input<typeof TemplateInput>
+
+export const TemplateUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject({
+    name: text(100).min(1).optional(),
+    description: optText(1000),
+    tags: z.array(text(50).min(1)).max(20).optional(),
+    items: TemplateItems.optional(),
+  }),
+})
+
+export const SaveTemplateFromProgram = z.strictObject({
+  programId: Id,
+  name: text(100).min(1, 'Name the template'),
+  description: optText(1000),
+  includeValues: z.boolean().default(true),
+  includeChecklist: z.boolean().default(true),
+  includeDates: z.boolean().default(false),
+})
+
+const Decision = z.enum(['keep', 'replace'])
+export type Decision = z.infer<typeof Decision>
+
+export const ApplyTemplates = z.strictObject({
+  programId: Id,
+  templateIds: z.array(Id).min(1).max(10),
+  /** For fields the program already has a different value for: keep (default) or replace. */
+  decisions: z.record(FieldKey, Decision).default({}),
+})
+
+export const PushTemplate = z.strictObject({
+  templateId: Id,
+  programIds: z.array(Id).min(1),
+  decisions: z.record(Id, z.record(FieldKey, Decision)).default({}),
+})
+
+export const TEMPLATE_FILE_FORMAT = 'uni-tracker-template'
+
+export const TemplateFile = z.object({
+  format: z.literal(TEMPLATE_FILE_FORMAT),
+  formatVersion: z.literal(1),
+  template: z.object({
+    name: text(100).min(1),
+    description: optText(1000),
+    tags: z.array(z.string()).default([]),
+    version: z.int().min(1).default(1),
+    items: TemplateItems,
+  }),
+  fields: z.array(
+    z.object({
+      key: FieldKey,
+      label: text(100).min(1),
+      group: text(60).min(1).default('Other'),
+      helpText: optText(1000),
+      type: z.enum(FIELD_TYPES),
+      options: z.array(SelectOption).nullish(),
+      appliesTo: AppliesTo.default({}),
+      showInTable: z.boolean().default(false),
+      showAsTag: z.boolean().default(false),
+    }),
+  ),
+})
+export type TemplateFile = z.infer<typeof TemplateFile>
+
+// ── Checklist (template application adds items) ────────────────────────────
+
+export const ChecklistStatusSchema = z.enum(CHECKLIST_STATUSES)

@@ -46,3 +46,22 @@ select {
   user-select: text;
   cursor: text;
 }
+
+dialog.sheet::backdrop {
+  background: rgba(30, 30, 36, 0.18);
+}
+dialog.sheet[open] {
+  animation: sheet-in 0.18s ease-out;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+}
+
+/* Native-style focus ring for keyboard users. */
+:focus-visible {
+  outline: 3px solid rgb(47 91 211 / 0.35);
+  outline-offset: 1px;
+}

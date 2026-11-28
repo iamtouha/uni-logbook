@@ -1,6 +1,13 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, session, shell, type IpcMainInvokeEvent } from 'electron'
-import { backupsDirFor, createBackup, openTracker, type BackupInfo, type Tracker } from '@uni/core'
+import {
+  backupsDirFor,
+  createBackup,
+  ensureStarterTemplate,
+  openTracker,
+  type BackupInfo,
+  type Tracker,
+} from '@uni/core'
 import { registerIpc } from './ipc.ts'
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
@@ -74,7 +81,7 @@ function createWindow(): BrowserWindow {
   return win
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   hardenContents()
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
     callback(false),
@@ -85,6 +92,8 @@ void app.whenReady().then(() => {
   // Back up the existing file before migrations touch it (first launch: nothing to back up).
   const launchBackup: BackupInfo | null = createBackup(dbPath, backupsDir)
   tracker = openTracker(dbPath)
+  // Optional neutral starter, created once per database ("Basic application").
+  await ensureStarterTemplate({ tracker, actor: 'import', clientName: 'starter' })
 
   registerIpc({
     tracker,
