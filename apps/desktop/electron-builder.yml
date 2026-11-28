@@ -2,13 +2,15 @@
 # NSIS installer, each built on its own OS. Signing and notarization are optional:
 # electron-builder reads CSC_LINK / CSC_KEY_PASSWORD (macOS), WIN_CSC_LINK /
 # WIN_CSC_KEY_PASSWORD (Windows) and APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD /
-# APPLE_TEAM_ID (notarization) from the environment and skips them when unset.
+# APPLE_TEAM_ID (notarization) from the environment and skips them when unset; the
+# macOS app is then ad-hoc signed by electron-builder.config.cjs, which `npm run package`
+# passes as --config and which extends this file.
 #
 # In-app updates (electron-updater, src/main/updater.ts) read the GitHub Releases
 # feed: `publish` writes app-update.yml into the app and latest.yml /
 # latest-mac.yml next to the installers (the release workflow uploads them).
 # macOS installs updates from the .zip, and only into a Developer ID-signed app;
-# unsigned macOS builds just point at the release page.
+# ad-hoc signed macOS builds just point at the release page.
 appId: app.unilogbook.desktop
 productName: Uni Logbook
 directories:

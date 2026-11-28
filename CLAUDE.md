@@ -25,5 +25,5 @@ Read PLAN.md first; implement one phase at a time and stop at the phase's "Done 
 - `npm run format` — Prettier write.
 - `npm run db:generate` — regenerate migrations after a schema change.
 - `npm run build` — production build of the desktop app into `apps/desktop/out`.
-- `npm run package` — MCP build + desktop build + electron-builder for the current OS (`.dmg` on macOS, NSIS `.exe` on Windows) into `apps/desktop/release`. Locally, `CSC_IDENTITY_AUTO_DISCOVERY=false` skips signing.
+- `npm run package` — MCP build + desktop build + electron-builder for the current OS (`.dmg` on macOS, NSIS `.exe` on Windows) into `apps/desktop/release`. Without a Developer ID cert the mac app is ad-hoc signed (`apps/desktop/electron-builder.config.cjs`); `CSC_IDENTITY_AUTO_DISCOVERY=false` skips the keychain search.
 - `npm run mcp:build` — bundle the MCP server into `apps/mcp/dist/index.js`; `npm run mcp:inspect` opens it in the MCP Inspector.
