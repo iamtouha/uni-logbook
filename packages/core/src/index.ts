@@ -23,3 +23,26 @@ export * from './services/fields.ts'
 export * from './services/templates.ts'
 export * from './services/views.ts'
 export { getSetting, setSetting, homeTimezone } from './services/settings.ts'
+export { serialize } from './services/context.ts'
+export { checkBackupFile, restoreDatabase, RestoreError } from './db/restore.ts'
+export type { BackupCheck, RestoreResult } from './db/restore.ts'
+export {
+  readSpreadsheet,
+  readCsv,
+  readXlsx,
+  defaultSheet,
+  MAX_IMPORT_FILE_BYTES,
+} from './import/read.ts'
+export type { SheetCell, SheetData, SheetRow, Workbook } from './import/read.ts'
+export { previewImport, runImport, deriveProgramName } from './import/plan.ts'
+export {
+  listImportPresets,
+  saveImportPreset,
+  deleteImportPreset,
+  IMPORT_PRESETS_KEY,
+} from './import/presets.ts'
+export { programsTable, cellText, isLinkCell } from './export/table.ts'
+export type { ExportTable, ExportCell, LinkCell } from './export/table.ts'
+export { tableToXlsx, tableToCsv, sheetName } from './export/write.ts'
+export { dumpDatabase, DUMP_FORMAT } from './export/dump.ts'
+export type { DatabaseDump } from './export/dump.ts'

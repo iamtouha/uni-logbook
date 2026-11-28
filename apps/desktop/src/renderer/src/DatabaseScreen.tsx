@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from 'react'
-import { mutate, useQuery } from './lib/api.ts'
-import { Button, Group, Toolbar, ToolbarTitle } from './ui/controls.tsx'
+import type { ImportFile } from '@uni/core/shared'
+import type { Backup } from '../../shared/ipc.ts'
+import { ImportSheet, openImportFile } from './import/ImportSheet.tsx'
+import { call, errorMessage, mutate, useQuery } from './lib/api.ts'
+import { useNav } from './lib/nav.tsx'
+import { Button, ConfirmSheet, Group, Toolbar, ToolbarTitle } from './ui/controls.tsx'
 
 function formatBytes(n: number): string {
   return n < 1024 * 1024
@@ -17,32 +21,100 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** Local database status and backups. */
+function ActionRow({
+  title,
+  hint,
+  children,
+}: {
+  title: string
+  hint: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-2.5 last:border-b-0">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span>{title}</span>
+        <span className="text-xs text-ink-3">{hint}</span>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+type Notice = { tone: 'ok' | 'error'; text: string }
+
+/** Local database status, import/export, backups and restore. */
 export function DatabaseScreen() {
+  const nav = useNav()
   const info = useQuery('app:getInfo')
   const backups = useQuery('backup:list')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [importing, setImporting] = useState<ImportFile | null>(null)
+  const [restoring, setRestoring] = useState<Backup | null>(null)
   const i = info.data
+
+  async function run(label: string, fn: () => Promise<string | null>) {
+    setBusy(label)
+    setNotice(null)
+    try {
+      const text = await fn()
+      if (text) setNotice({ tone: 'ok', text })
+    } catch (err) {
+      setNotice({ tone: 'error', text: errorMessage(err) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const restored = (r: { restoredFrom: string; safetyBackup: Backup | null; programs: number }) =>
+    `Restored ${r.restoredFrom.split('/').pop()} (${r.programs} programs).` +
+    (r.safetyBackup ? ` The data it replaced is saved as ${r.safetyBackup.name}.` : '')
 
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-white">
       <Toolbar>
-        <ToolbarTitle title="Database" subtitle="Local file, backups and engine" />
+        <ToolbarTitle title="Database" subtitle="Local file, import and export, backups" />
+        <Button
+          disabled={!!busy || !i}
+          onClick={() =>
+            void run('restoreFile', async () => {
+              const r = await mutate('backup:restoreFile')
+              return r ? restored(r) : null
+            })
+          }
+        >
+          Restore from File…
+        </Button>
         <Button
           variant="primary"
-          disabled={busy || !i}
-          onClick={() => {
-            setBusy(true)
-            void mutate('backup:create').finally(() => setBusy(false))
-          }}
+          disabled={!!busy || !i}
+          onClick={() =>
+            void run('backup', async () => {
+              const b = await mutate('backup:create')
+              return `Backed up to ${b.name}`
+            })
+          }
         >
-          {busy ? 'Backing Up…' : 'Back Up Now'}
+          {busy === 'backup' ? 'Backing Up…' : 'Back Up Now'}
         </Button>
       </Toolbar>
       <main className="min-h-0 flex-1 overflow-auto bg-[#f2f2f5] px-7 py-5">
         {info.error && <p className="text-[#c0261c]">{info.error}</p>}
         {i && (
           <div className="mx-auto flex max-w-3xl flex-col gap-5">
+            {notice && (
+              <p
+                role={notice.tone === 'error' ? 'alert' : 'status'}
+                className={
+                  notice.tone === 'error'
+                    ? 'm-0 rounded-lg border border-[#f3c4c0] bg-[#fdeaea] px-3.5 py-2 text-[#a1201a]'
+                    : 'm-0 rounded-lg border border-[#c4e3cf] bg-[#e3f3e8] px-3.5 py-2 text-[#1a6b3c]'
+                }
+              >
+                {notice.text}
+              </p>
+            )}
             <Group title="Database">
               <Row label="Status">
                 <span className="inline-flex items-center gap-2">
@@ -65,6 +137,49 @@ export function DatabaseScreen() {
                 <span className="font-mono text-xs">{i.db.migrations.at(-1) ?? '—'}</span>
               </Row>
             </Group>
+
+            <Group title="Import and Export">
+              <ActionRow
+                title="Import a spreadsheet"
+                hint="Excel (.xlsx) or CSV. Map the columns, check a dry run, then import."
+              >
+                <Button
+                  disabled={!!busy}
+                  onClick={() =>
+                    void run('import', async () => {
+                      const file = await openImportFile()
+                      if (file) setImporting(file)
+                      return null
+                    })
+                  }
+                >
+                  Import Spreadsheet…
+                </Button>
+              </ActionRow>
+              <ActionRow
+                title="Export programs"
+                hint="Export any saved view, or the Programs table, from its toolbar."
+              >
+                <Button onClick={() => nav.go({ name: 'programs' })}>Open Programs</Button>
+              </ActionRow>
+              <ActionRow
+                title="Export all data as JSON"
+                hint="Every table, including deleted rows and the change log."
+              >
+                <Button
+                  disabled={!!busy}
+                  onClick={() =>
+                    void run('json', async () => {
+                      const r = await call('export:json')
+                      return r.saved ? `Saved to ${r.path}` : null
+                    })
+                  }
+                >
+                  Export JSON…
+                </Button>
+              </ActionRow>
+            </Group>
+
             <Group
               title={
                 <>
@@ -80,13 +195,18 @@ export function DatabaseScreen() {
                 backups.data!.map((b) => (
                   <div
                     key={b.path}
-                    className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0"
+                    className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-1.5 last:border-b-0"
                   >
                     <span className="selectable flex-1 font-mono text-xs">{b.name}</span>
                     {i.launchBackup?.name === b.name && (
                       <span className="text-xs text-ink-3">this launch</span>
                     )}
-                    <span className="text-xs text-ink-3">{formatBytes(b.sizeBytes)}</span>
+                    <span className="w-14 text-right text-xs text-ink-3">
+                      {formatBytes(b.sizeBytes)}
+                    </span>
+                    <Button size="sm" disabled={!!busy} onClick={() => setRestoring(b)}>
+                      Restore…
+                    </Button>
                   </div>
                 ))
               )}
@@ -94,6 +214,42 @@ export function DatabaseScreen() {
           </div>
         )}
       </main>
+
+      {importing && (
+        <ImportSheet
+          file={importing}
+          onClose={() => setImporting(null)}
+          onImported={(r) => {
+            setImporting(null)
+            setNotice({
+              tone: 'ok',
+              text: `Imported ${r.created} program${r.created === 1 ? '' : 's'} from ${importing.fileName}.`,
+            })
+          }}
+        />
+      )}
+      {restoring && (
+        <ConfirmSheet
+          open
+          title={`Restore ${restoring.name}?`}
+          message={
+            <>
+              The current data is backed up first, then replaced by this backup. Changes made since
+              the backup was taken will only be in that new backup.
+            </>
+          }
+          confirmLabel="Restore"
+          busy={!!busy}
+          onClose={() => setRestoring(null)}
+          onConfirm={() => {
+            const b = restoring
+            setRestoring(null)
+            void run('restore', async () =>
+              restored(await mutate('backup:restore', { name: b.name })),
+            )
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -17,6 +17,7 @@ import {
   formatFieldValue,
   type FieldDefinition,
   type FieldFilter,
+  type ImportFile,
   type ProgramFilter,
   type ProgramListItem,
   type SavedView,
@@ -24,6 +25,7 @@ import {
 import { errorMessage, mutate, useQuery } from '../lib/api.ts'
 import { LEVEL_LABELS, STAGE_LABELS, TYPE_LABELS } from '../lib/labels.ts'
 import { useNav } from '../lib/nav.tsx'
+import { ImportSheet, openImportFile } from '../import/ImportSheet.tsx'
 import { ApplyTemplatesSheet } from '../templates/TemplateSheets.tsx'
 import {
   Button,
@@ -39,8 +41,9 @@ import {
   ToolbarTitle,
   cx,
 } from '../ui/controls.tsx'
-import { IconColumns, IconPlus, IconSearch, IconX } from '../ui/icons.tsx'
+import { IconColumns, IconExport, IconImport, IconPlus, IconSearch, IconX } from '../ui/icons.tsx'
 import { BUILT_IN, defaultColumns, fieldColumn, type ColumnSpec } from './columns.tsx'
+import { ExportSheet } from './ExportSheet.tsx'
 import { NewProgramSheet } from './NewProgramSheet.tsx'
 
 const features = tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel() })
@@ -79,7 +82,20 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
     | { kind: 'apply'; programId: string; name: string; templateIds: string[] }
     | { kind: 'saveView' }
     | { kind: 'deleteView' }
+    | { kind: 'import'; file: ImportFile }
+    | { kind: 'export' }
   >(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  async function startImport() {
+    setNotice(null)
+    try {
+      const file = await openImportFile()
+      if (file) setSheet({ kind: 'import', file })
+    } catch (err) {
+      setNotice(errorMessage(err))
+    }
+  }
   const [columnsOpen, setColumnsOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
 
@@ -177,6 +193,12 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
             className="selectable min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none"
           />
         </label>
+        <IconButton label="Import spreadsheet…" onClick={() => void startImport()}>
+          <IconImport size={17} />
+        </IconButton>
+        <IconButton label="Export table…" onClick={() => setSheet({ kind: 'export' })}>
+          <IconExport size={17} />
+        </IconButton>
         <Button variant="primary" className="ml-1.5" onClick={() => setSheet({ kind: 'new' })}>
           <IconPlus size={12} /> New Program
         </Button>
@@ -204,6 +226,7 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
           )}
         </div>
         <span className="flex-1" />
+        {notice && <span className="truncate text-ink-2">{notice}</span>}
         <ErrorText>{saveError}</ErrorText>
         {view && viewChanged && (
           <Button size="sm" onClick={() => void updateView()}>
@@ -224,9 +247,10 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
         {programs.error && <p className="m-4 text-[#c0261c]">{programs.error}</p>}
         {total.data?.length === 0 ? (
           <Empty title="No programs yet">
-            Add the first program you’re considering. You can start it from a template such as
-            “Basic application”.
-            <div className="mt-3">
+            Add the first program you’re considering, or import a spreadsheet you already keep. You
+            can start a program from a template such as “Basic application”.
+            <div className="mt-3 flex justify-center gap-2">
+              <Button onClick={() => void startImport()}>Import Spreadsheet…</Button>
               <Button variant="primary" onClick={() => setSheet({ kind: 'new' })}>
                 New Program
               </Button>
@@ -339,6 +363,26 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
             setSheet(null)
             nav.go({ name: 'program', id: sheet.programId, tab: 'requirements' })
           }}
+        />
+      )}
+      {sheet?.kind === 'import' && (
+        <ImportSheet
+          file={sheet.file}
+          onClose={() => setSheet(null)}
+          onImported={(r) => {
+            setSheet(null)
+            setNotice(
+              `Imported ${r.created} program${r.created === 1 ? '' : 's'} from ${sheet.file.fileName}`,
+            )
+          }}
+        />
+      )}
+      {sheet?.kind === 'export' && (
+        <ExportSheet
+          name={view?.name ?? 'Programs'}
+          count={data.length}
+          source={{ filter: query, columns, sort: sorting }}
+          onClose={() => setSheet(null)}
         />
       )}
       {sheet?.kind === 'saveView' && (

@@ -386,3 +386,114 @@ export type TemplateFile = z.infer<typeof TemplateFile>
 // ── Checklist (template application adds items) ────────────────────────────
 
 export const ChecklistStatusSchema = z.enum(CHECKLIST_STATUSES)
+
+// ── Spreadsheet import ─────────────────────────────────────────────────────
+
+/** Built-in program targets a column can map to. */
+export const PROGRAM_IMPORT_FIELDS = [
+  'university',
+  'department',
+  /** "University — Department" in one cell, split on " — ". */
+  'university_department',
+  'programName',
+  'country',
+  'city',
+  'degree',
+  'degreeLevel',
+  'programType',
+  'intake',
+  'languageOfInstruction',
+  'programUrl',
+  'portalUrl',
+  /** Leading keyword → funding_model, full text → funding_notes. */
+  'funding',
+  'fundingModel',
+  'fundingNotes',
+  'priority',
+  'stage',
+  'notes',
+  'tags',
+] as const
+export type ProgramImportField = (typeof PROGRAM_IMPORT_FIELDS)[number]
+
+/** Contact targets: one contact per row, linked to the program. */
+export const CONTACT_IMPORT_FIELDS = ['name', 'lab', 'research_fit', 'email', 'role'] as const
+export type ContactImportField = (typeof CONTACT_IMPORT_FIELDS)[number]
+
+export const NewFieldSpec = z.strictObject({
+  label: text(100).min(1, 'Label is required'),
+  type: z.enum(FIELD_TYPES),
+  group: text(60).min(1).default('Other'),
+  showAsTag: z.boolean().default(false),
+  showInTable: z.boolean().default(false),
+})
+export type NewFieldSpec = z.input<typeof NewFieldSpec>
+
+export const ColumnTarget = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('ignore') }),
+  z.strictObject({ kind: z.literal('program'), field: z.enum(PROGRAM_IMPORT_FIELDS) }),
+  z.strictObject({
+    kind: z.literal('ranking'),
+    system: text(50).min(1, 'Name the ranking system'),
+    year: z.int().min(1900).max(2200).nullish(),
+  }),
+  z.strictObject({ kind: z.literal('contact'), field: z.enum(CONTACT_IMPORT_FIELDS) }),
+  z.strictObject({
+    kind: z.literal('date'),
+    eventKind: z.enum(DATE_EVENT_KINDS),
+    label: optText(100),
+    /** Fixed zone for the whole column; null = guess from the row's location (assumed). */
+    timezone: Timezone.nullish(),
+  }),
+  /** Text added to the note of the row's event of this kind (or to the program notes). */
+  z.strictObject({ kind: z.literal('date_note'), eventKind: z.enum(DATE_EVENT_KINDS) }),
+  z.strictObject({
+    kind: z.literal('field'),
+    key: FieldKey,
+    /** Create the field on import when no field has this key. */
+    create: NewFieldSpec.nullish(),
+    /** The column holds my own judgement (e.g. a tier), so values count as verified. */
+    ownValue: z.boolean().optional(),
+  }),
+])
+export type ColumnTarget = z.infer<typeof ColumnTarget>
+
+export const ImportMapping = z.strictObject({
+  /** Source column header → target. Headers not listed are ignored. */
+  columns: z.record(z.string().max(300), ColumnTarget),
+  /** Zone for dates whose location gives no guess. null = home time zone. */
+  fallbackTimezone: Timezone.nullish(),
+})
+export type ImportMapping = z.infer<typeof ImportMapping>
+
+export const ImportPreset = z.strictObject({
+  name: text(80).min(1, 'Name the preset'),
+  mapping: ImportMapping,
+})
+export type ImportPreset = z.infer<typeof ImportPreset>
+
+export const ImportOptions = z.strictObject({
+  /** Skip rows whose university, department and program name match a live program. */
+  skipDuplicates: z.boolean().default(true),
+})
+
+// ── Export ─────────────────────────────────────────────────────────────────
+
+export const EXPORT_FORMATS = ['xlsx', 'csv'] as const
+export type ExportFormat = (typeof EXPORT_FORMATS)[number]
+
+export const ProgramsExport = z.strictObject({
+  format: z.enum(EXPORT_FORMATS),
+  /** Export a saved view (its filter, columns and sort)… */
+  viewId: Id.optional(),
+  /** …or the Programs table as it is on screen. */
+  filter: ProgramFilter.optional(),
+  columns: z.array(z.string().max(80)).max(200).optional(),
+  sort: z
+    .array(z.strictObject({ id: z.string().max(80), desc: z.boolean() }))
+    .max(5)
+    .optional(),
+  /** Export every built-in column and every global custom field instead of the visible ones. */
+  allColumns: z.boolean().default(false),
+})
+export type ProgramsExport = z.input<typeof ProgramsExport>

@@ -35,9 +35,12 @@ export function notFound(what: string): CoreError {
 // transaction.
 const queues = new WeakMap<DatabaseSync, Promise<void>>()
 
-/** Runs `fn` in a single IMMEDIATE transaction, serialised with other writes. */
-export async function write<T>(ctx: Ctx, fn: () => Promise<T>): Promise<T> {
-  const sqlite = ctx.tracker.sqlite
+/**
+ * Runs `fn` after every queued write on this connection has finished, and
+ * holds later writes until it is done. Used by `write` and by database
+ * restore (which closes the connection).
+ */
+export async function serialize<T>(sqlite: DatabaseSync, fn: () => Promise<T> | T): Promise<T> {
   const previous = queues.get(sqlite) ?? Promise.resolve()
   let release!: () => void
   const mine = new Promise<void>((r) => (release = r))
@@ -46,17 +49,27 @@ export async function write<T>(ctx: Ctx, fn: () => Promise<T>): Promise<T> {
     previous.then(() => mine),
   )
   await previous
-  sqlite.exec('BEGIN IMMEDIATE')
   try {
-    const result = await fn()
-    sqlite.exec('COMMIT')
-    return result
-  } catch (err) {
-    sqlite.exec('ROLLBACK')
-    throw err
+    return await fn()
   } finally {
     release()
   }
+}
+
+/** Runs `fn` in a single IMMEDIATE transaction, serialised with other writes. */
+export async function write<T>(ctx: Ctx, fn: () => Promise<T>): Promise<T> {
+  const sqlite = ctx.tracker.sqlite
+  return serialize(sqlite, async () => {
+    sqlite.exec('BEGIN IMMEDIATE')
+    try {
+      const result = await fn()
+      sqlite.exec('COMMIT')
+      return result
+    } catch (err) {
+      sqlite.exec('ROLLBACK')
+      throw err
+    }
+  })
 }
 
 /** Records one change. Call inside `write` so it commits with the change itself. */

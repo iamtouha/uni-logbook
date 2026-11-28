@@ -45,7 +45,8 @@ It replaces `Application_Tracker_2027.xlsx`. This file is meant to be read by Cl
 packages/core/      # schema, migrations, domain logic (dates, requirements, tags), zod types — no Electron imports
 apps/desktop/       # Electron main + preload + React renderer
 apps/mcp/           # MCP server (stdio); uses packages/core directly against the same DB file
-fixtures/           # Application_Tracker_2027.xlsx copy for importer tests
+fixtures/           # Application_Tracker_2027.synthetic.xlsx (committed, fictional rows) + the real
+                    # Application_Tracker_2027.xlsx (gitignored: personal data; its test skips when absent)
 ```
 **Rule:** all business logic lives in `packages/core`. The Electron main process and the MCP server are thin layers on top of it, so the UI and LLMs always follow the same rules.
 
@@ -282,6 +283,7 @@ This works for Claude Desktop (`claude_desktop_config.json`), and for Claude Cod
 
 - **Import `Application_Tracker_2027.xlsx`** (sheet "Applications"), with a dry-run preview and a column mapping screen. The mapping is saved, so other spreadsheets can be imported too. Current columns:
   `Tier, Country, Degree, University & department, QS 2027, Professor / supervisor (hyperlink), Topic fit, Lab (hyperlink), Funding route, GRE, No. of LORs, Summer 2027 deadline, Fall 2027 deadline, Deadline note, Status`
+  (In the real file the funding header is "Funding route: central or professor grant", the Professor and Lab headers have no "(hyperlink)" suffix, "=228" is stored as a formula with no cached result, and the Fall deadlines are date cells. The suggested mapping handles all of these.)
   - "University & department": split on " — ".
   - QS 2027 → a `ranking` row (QS, 2027), with `rank_min` parsed and `=` stripped.
   - Professor and Lab hyperlinks → `contact.profile_url` and `contact.lab_url`.
@@ -289,7 +291,10 @@ This works for Claude Desktop (`claude_desktop_config.json`), and for Claude Cod
   - GRE → custom field `gre` (policy). "verified" → `verified = true`; "confirm" or "Not confirmed" → unverified.
   - No. of LORs → custom field `lor_count` (count), with the same verified logic.
   - Fall deadline → `date_event` `final_deadline`, with the time zone guessed from the university's state or country and `timezone_assumed = true`. Summer text and the deadline note → the event `note`.
-  - Tier → custom `select` field `tier` with `show_as_tag = true` (created on import if missing), one option per distinct spreadsheet value.
+  - Tier → custom `select` field `tier` with `show_as_tag = true` (created on import if missing), one option per distinct spreadsheet value. The column is marked "my own values", so tier values count as verified.
+  - Status → `stage` ("Not started" → researching). Degree → `degree`, with `degree_level` guessed from it (PhD → doctoral).
+  - The program name is derived when no column holds it: "PhD" + "Civil Engineering" → "PhD in Civil Engineering".
+  - Rows already in the tracker (same university, department and program name) are skipped by default.
 - **Export**: `.xlsx`/CSV of any saved view (custom fields become columns); `.ics` of the calendar; a full JSON dump.
 - **Backups**: automatic on launch (keep 20), on demand, and restore from a backup in Settings.
 
@@ -327,6 +332,7 @@ Each phase is one or two Claude Code sessions. At the end of each phase: run the
 **Phase 2 — Import and export**
 - Mapping screen, dry run, and importing my real xlsx (copy it to `fixtures/` for tests); xlsx/CSV export; JSON dump; backup and restore.
 - *Done when:* all 20 rows import with working links, GRE/LOR fields carry the right verified flags, and the spreadsheet's Tier values land in the `tier` tag field.
+- *Status (28 Nov 2026):* done. Importer tests run against `fixtures/Application_Tracker_2027.synthetic.xlsx` (regenerate with `npm run fixture:synthetic -w @uni/core`). The real `fixtures/Application_Tracker_2027.xlsx` is gitignored; when present, its test imports all 20 rows (20 programs, contacts with profile and lab links, 19 final deadlines with assumed time zones, 6 verified LOR counts, every GRE value unverified, tier options Reach / Reasonable / Safety). US universities whose name gives no state or city (e.g. Duke, Vanderbilt) fall back to America/New_York and are flagged as assumed; check those in Phase 3.
 
 **Phase 3 — Dates, calendar and notifications**
 - `date_event` CRUD and the Dates tab.

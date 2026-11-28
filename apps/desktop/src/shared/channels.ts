@@ -4,6 +4,8 @@ export const CHANNELS = [
   'app:getInfo',
   'backup:create',
   'backup:list',
+  'backup:restore',
+  'backup:restoreFile',
   'shell:openExternal',
   'programs:list',
   'programs:get',
@@ -39,6 +41,15 @@ export const CHANNELS = [
   'views:create',
   'views:update',
   'views:delete',
+  'import:open',
+  'import:preview',
+  'import:run',
+  'import:close',
+  'import:listPresets',
+  'import:savePreset',
+  'import:deletePreset',
+  'export:programs',
+  'export:json',
 ] as const
 
 export type Channel = (typeof CHANNELS)[number]

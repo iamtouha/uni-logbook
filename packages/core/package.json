@@ -8,15 +8,19 @@
     "./shared": "./src/shared/index.ts"
   },
   "scripts": {
-    "db:generate": "drizzle-kit generate && node scripts/bundle-migrations.ts && prettier --write src/db/migrations.generated.ts"
+    "db:generate": "drizzle-kit generate && node scripts/bundle-migrations.ts && prettier --write src/db/migrations.generated.ts",
+    "fixture:synthetic": "node scripts/make-synthetic-fixture.ts"
   },
   "dependencies": {
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
+    "papaparse": "^5.5.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/papaparse": "^5.5.2",
     "drizzle-kit": "^0.31.11"
   }
 }

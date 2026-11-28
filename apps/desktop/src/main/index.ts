@@ -7,9 +7,8 @@ import {
   ensureStarterTemplate,
   openTracker,
   type BackupInfo,
-  type Tracker,
 } from '@uni/core'
-import { registerIpc } from './ipc.ts'
+import { registerIpc, type DbHolder } from './ipc.ts'
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
 const rendererFile = join(__dirname, '../renderer/index.html')
@@ -17,7 +16,8 @@ const rendererFile = join(__dirname, '../renderer/index.html')
 // would otherwise show Electron's icon in the dock and window.
 const appIcon = join(__dirname, '../../build/icon.png')
 const hasAppIcon = existsSync(appIcon)
-let tracker: Tracker | null = null
+/** The open database; restoring a backup swaps the connection inside. */
+let holder: DbHolder | null = null
 
 function databasePath(): string {
   return process.env.TRACKER_DB?.trim() || join(app.getPath('userData'), 'tracker.db')
@@ -98,12 +98,13 @@ void app.whenReady().then(async () => {
   const backupsDir = backupsDirFor(dbPath)
   // Back up the existing file before migrations touch it (first launch: nothing to back up).
   const launchBackup: BackupInfo | null = createBackup(dbPath, backupsDir)
-  tracker = openTracker(dbPath)
+  const tracker = openTracker(dbPath)
+  holder = { tracker }
   // Optional neutral starter, created once per database ("Basic application").
   await ensureStarterTemplate({ tracker, actor: 'import', clientName: 'starter' })
 
   registerIpc({
-    tracker,
+    db: holder,
     dbPath,
     backupsDir,
     dataDir: app.getPath('userData'),
@@ -123,6 +124,6 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
-  tracker?.close()
-  tracker = null
+  holder?.tracker.close()
+  holder = null
 })

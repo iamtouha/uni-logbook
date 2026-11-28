@@ -9,9 +9,13 @@ import {
   FieldDefinitionInput,
   FieldDefinitionUpdate,
   Id,
+  ImportMapping,
+  ImportOptions,
+  ImportPreset,
   ProgramCreate,
   ProgramFilter,
   ProgramUpdate,
+  ProgramsExport,
   PushTemplate,
   RankingInput,
   RankingUpdate,
@@ -24,6 +28,8 @@ import {
   type ApplyPreview,
   type FieldDefinition,
   type FieldValueRow,
+  type ImportFile,
+  type ImportPreview,
   type Program,
   type ProgramDetail,
   type ProgramListItem,
@@ -31,6 +37,7 @@ import {
   type Ranking,
   type RequirementTemplate,
   type SavedView,
+  type SpreadsheetImportResult,
   type TemplateDetail,
   type TemplateSummary,
 } from '@uni/core/shared'
@@ -54,6 +61,23 @@ export type AppInfo = {
   launchBackup: Backup | null
 }
 
+export type RestoreSummary = {
+  restoredFrom: string
+  /** Backup of the data that was replaced. */
+  safetyBackup: Backup | null
+  programs: number
+}
+
+export type Saved = { saved: boolean; path?: string }
+
+/** A request against a file opened with import:open. */
+const ImportRequest = z.strictObject({
+  token: z.uuid(),
+  sheet: z.string().min(1).max(200),
+  mapping: ImportMapping,
+  options: ImportOptions.optional(),
+})
+
 export type ImportResult = {
   template: RequirementTemplate
   createdFields: string[]
@@ -72,6 +96,12 @@ export const contract = {
   'app:getInfo': ch<AppInfo>()(none),
   'backup:create': ch<Backup>()(none),
   'backup:list': ch<Backup[]>()(none),
+  /** Restores a backup from the backups folder, by file name. */
+  'backup:restore': ch<RestoreSummary>()(
+    z.strictObject({ name: z.string().regex(/^tracker-\d{8}-\d{4}(-\d+)?\.db$/) }),
+  ),
+  /** Shows an open dialog in main and restores the chosen file. null = cancelled. */
+  'backup:restoreFile': ch<RestoreSummary | null>()(none),
   'shell:openExternal': ch<void>()(z.strictObject({ url: z.url({ protocol: /^https?$/ }) })),
 
   'programs:list': ch<ProgramListItem[]>()(ProgramFilter.optional()),
@@ -124,6 +154,22 @@ export const contract = {
   'views:create': ch<SavedView>()(SavedViewInput),
   'views:update': ch<SavedView>()(SavedViewUpdate),
   'views:delete': ch<void>()(byId),
+
+  /** Shows an open dialog in main, reads the spreadsheet and keeps it there. null = cancelled. */
+  'import:open': ch<ImportFile | null>()(none),
+  /** Dry run of an import: writes nothing. */
+  'import:preview': ch<ImportPreview>()(ImportRequest),
+  'import:run': ch<SpreadsheetImportResult>()(ImportRequest),
+  /** Forgets an opened file. */
+  'import:close': ch<void>()(z.strictObject({ token: z.uuid() })),
+  'import:listPresets': ch<ImportPreset[]>()(none),
+  'import:savePreset': ch<ImportPreset[]>()(ImportPreset),
+  'import:deletePreset': ch<ImportPreset[]>()(z.strictObject({ name: z.string().min(1).max(80) })),
+
+  /** Builds the export in core, shows a save dialog in main and writes the file. */
+  'export:programs': ch<Saved>()(ProgramsExport),
+  /** Full JSON dump of every table, written through a save dialog. */
+  'export:json': ch<Saved>()(none),
 } as const satisfies Record<Channel, { input: z.ZodType; output: unknown }>
 
 export type Input<C extends Channel> = z.input<(typeof contract)[C]['input']>

@@ -2,6 +2,7 @@
 // column per global custom field ('field:<key>').
 import {
   STAGES,
+  defaultProgramColumns,
   formatFieldValue,
   type FieldDefinition,
   type ProgramListItem,
@@ -193,20 +194,7 @@ export function fieldColumn(def: FieldDefinition): ColumnSpec {
   }
 }
 
-export const DEFAULT_COLUMNS = [
-  'university',
-  'programName',
-  'country',
-  'degreeLevel',
-  'stage',
-  'ranking',
-  'tags',
-]
-
+/** Default visible columns (shared with exports in core). */
 export function defaultColumns(fields: FieldDefinition[]): string[] {
-  return [
-    ...DEFAULT_COLUMNS,
-    ...fields.filter((f) => f.showInTable).map((f) => `field:${f.key}`),
-    'checks',
-  ]
+  return defaultProgramColumns(fields)
 }

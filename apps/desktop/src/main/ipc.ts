@@ -1,4 +1,5 @@
 import { readFile, stat, writeFile } from 'node:fs/promises'
+import { basename } from 'node:path'
 import {
   BrowserWindow,
   dialog,
@@ -9,12 +10,21 @@ import {
 } from 'electron'
 import { ZodError } from 'zod'
 import * as core from '@uni/core'
-import type { BackupInfo, Ctx, Tracker } from '@uni/core'
+import type { BackupInfo, Ctx, ImportFile, Tracker, Workbook } from '@uni/core'
 import type { Channel } from '../shared/channels.ts'
-import { contract, type AppInfo, type Input, type Output } from '../shared/ipc.ts'
+import {
+  contract,
+  type AppInfo,
+  type Input,
+  type Output,
+  type RestoreSummary,
+} from '../shared/ipc.ts'
+
+/** The open database. Restore swaps `tracker` for a new connection. */
+export type DbHolder = { tracker: Tracker }
 
 export type IpcContext = {
-  tracker: Tracker
+  db: DbHolder
   dbPath: string
   backupsDir: string
   dataDir: string
@@ -29,14 +39,80 @@ type Handlers = {
 }
 
 const MAX_TEMPLATE_FILE_BYTES = 1024 * 1024
+/** Opened spreadsheets kept in main between preview and import (newest last). */
+const MAX_OPEN_IMPORTS = 3
 
-function safeFileName(name: string): string {
-  return name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'template'
+function safeFileName(name: string, fallback = 'template'): string {
+  return name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || fallback
+}
+
+function fileStamp(): string {
+  return core.backupStamp(new Date())
+}
+
+async function openDialog(
+  sender: WebContents,
+  options: Electron.OpenDialogOptions,
+): Promise<string | null> {
+  const win = BrowserWindow.fromWebContents(sender)
+  const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+  return r.canceled ? null : (r.filePaths[0] ?? null)
+}
+
+async function saveDialog(
+  sender: WebContents,
+  options: Electron.SaveDialogOptions,
+): Promise<string | null> {
+  const win = BrowserWindow.fromWebContents(sender)
+  const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+  return r.canceled ? null : (r.filePath ?? null)
+}
+
+function summarize(token: string, wb: Workbook): ImportFile {
+  return {
+    token,
+    fileName: wb.fileName,
+    sheet: core.defaultSheet(wb)?.name ?? '',
+    sheets: wb.sheets.map((s) => ({
+      name: s.name,
+      headers: s.headers,
+      rowCount: s.rows.length,
+      sample: s.rows
+        .slice(0, 3)
+        .map((r) => Object.fromEntries(s.headers.map((h) => [h, r.cells[h]?.text ?? '']))),
+      linkedHeaders: s.headers.filter((h) => s.rows.some((r) => r.cells[h]?.hyperlink)),
+    })),
+  }
 }
 
 export function registerIpc(ctx: IpcContext): void {
-  // Every write from the app's own UI is attributed to actor 'ui'.
-  const ui: Ctx = { tracker: ctx.tracker, actor: 'ui' }
+  // Every write from the app's own UI is attributed to actor 'ui'. A function,
+  // because restoring a backup replaces the connection.
+  const ui = (): Ctx => ({ tracker: ctx.db.tracker, actor: 'ui' })
+  const imports = new Map<string, Workbook>()
+
+  function sheetFor(token: string, name: string) {
+    const wb = imports.get(token)
+    if (!wb) throw new core.CoreError('Open the spreadsheet again: it is no longer loaded')
+    const sheet = wb.sheets.find((s) => s.name === name)
+    if (!sheet) throw new core.CoreError(`No sheet named “${name}” in ${wb.fileName}`)
+    return { wb, sheet }
+  }
+
+  async function restoreFrom(path: string): Promise<RestoreSummary> {
+    try {
+      const r = await core.restoreDatabase({
+        tracker: ctx.db.tracker,
+        from: path,
+        backupsDir: ctx.backupsDir,
+      })
+      ctx.db.tracker = r.tracker
+      return { restoredFrom: r.restoredFrom, safetyBackup: r.safetyBackup, programs: r.programs }
+    } catch (err) {
+      if (err instanceof core.RestoreError) ctx.db.tracker = err.tracker
+      throw err
+    }
+  }
 
   const handlers: Handlers = {
     'app:getInfo': (): AppInfo => ({
@@ -44,7 +120,7 @@ export function registerIpc(ctx: IpcContext): void {
       electron: process.versions.electron ?? '',
       node: process.versions.node,
       dataDir: ctx.dataDir,
-      db: core.describeDatabase(ctx.tracker),
+      db: core.describeDatabase(ctx.db.tracker),
       launchBackup: ctx.launchBackup,
     }),
     'backup:create': () => {
@@ -53,69 +129,74 @@ export function registerIpc(ctx: IpcContext): void {
       return b
     },
     'backup:list': () => core.listBackups(ctx.backupsDir),
+    'backup:restore': async ({ name }) => {
+      const backup = core.listBackups(ctx.backupsDir).find((b) => b.name === name)
+      if (!backup) throw new core.CoreError('That backup no longer exists')
+      return restoreFrom(backup.path)
+    },
+    'backup:restoreFile': async (_input, sender) => {
+      const path = await openDialog(sender, {
+        title: 'Restore from Backup',
+        defaultPath: ctx.backupsDir,
+        properties: ['openFile'],
+        filters: [{ name: 'Uni Tracker database', extensions: ['db', 'sqlite'] }],
+      })
+      return path ? restoreFrom(path) : null
+    },
     'shell:openExternal': async ({ url }) => {
       await shell.openExternal(url)
     },
 
-    'programs:list': (filter) => core.listPrograms(ui, filter ?? {}),
-    'programs:get': ({ id }) => core.getProgram(ui, id),
-    'programs:create': (input) => core.createProgram(ui, input),
-    'programs:update': (input) => core.updateProgram(ui, input),
-    'programs:delete': ({ id }) => core.deleteProgram(ui, id),
-    'programs:suggestions': () => core.suggestions(ui),
+    'programs:list': (filter) => core.listPrograms(ui(), filter ?? {}),
+    'programs:get': ({ id }) => core.getProgram(ui(), id),
+    'programs:create': (input) => core.createProgram(ui(), input),
+    'programs:update': (input) => core.updateProgram(ui(), input),
+    'programs:delete': ({ id }) => core.deleteProgram(ui(), id),
+    'programs:suggestions': () => core.suggestions(ui()),
 
-    'rankings:add': (input) => core.addRanking(ui, input),
-    'rankings:update': (input) => core.updateRanking(ui, input),
-    'rankings:delete': ({ id }) => core.deleteRanking(ui, id),
+    'rankings:add': (input) => core.addRanking(ui(), input),
+    'rankings:update': (input) => core.updateRanking(ui(), input),
+    'rankings:delete': ({ id }) => core.deleteRanking(ui(), id),
 
-    'fields:list': (opts) => core.listFieldDefinitions(ui, opts ?? {}),
-    'fields:usage': () => core.fieldUsage(ui),
-    'fields:define': (input) => core.defineField(ui, input),
-    'fields:update': (input) => core.updateField(ui, input),
-    'fields:delete': ({ id }) => core.deleteField(ui, id),
+    'fields:list': (opts) => core.listFieldDefinitions(ui(), opts ?? {}),
+    'fields:usage': () => core.fieldUsage(ui()),
+    'fields:define': (input) => core.defineField(ui(), input),
+    'fields:update': (input) => core.updateField(ui(), input),
+    'fields:delete': ({ id }) => core.deleteField(ui(), id),
 
-    'values:set': (input) => core.setFieldValue(ui, input),
-    'values:attach': (input) => core.attachField(ui, input),
-    'values:detach': (input) => core.detachField(ui, input),
+    'values:set': (input) => core.setFieldValue(ui(), input),
+    'values:attach': (input) => core.attachField(ui(), input),
+    'values:detach': (input) => core.detachField(ui(), input),
 
-    'templates:list': () => core.listTemplates(ui),
-    'templates:get': ({ id }) => core.getTemplate(ui, id),
-    'templates:create': (input) => core.createTemplate(ui, input),
-    'templates:update': (input) => core.updateTemplate(ui, input),
-    'templates:duplicate': ({ id }) => core.duplicateTemplate(ui, id),
-    'templates:delete': ({ id }) => core.deleteTemplate(ui, id),
-    'templates:saveFromProgram': (input) => core.saveTemplateFromProgram(ui, input),
-    'templates:previewApply': (input) => core.previewApplyTemplates(ui, input),
-    'templates:apply': (input) => core.applyTemplates(ui, input),
-    'templates:previewPush': ({ id }) => core.previewPushTemplate(ui, id),
-    'templates:push': (input) => core.pushTemplate(ui, input),
+    'templates:list': () => core.listTemplates(ui()),
+    'templates:get': ({ id }) => core.getTemplate(ui(), id),
+    'templates:create': (input) => core.createTemplate(ui(), input),
+    'templates:update': (input) => core.updateTemplate(ui(), input),
+    'templates:duplicate': ({ id }) => core.duplicateTemplate(ui(), id),
+    'templates:delete': ({ id }) => core.deleteTemplate(ui(), id),
+    'templates:saveFromProgram': (input) => core.saveTemplateFromProgram(ui(), input),
+    'templates:previewApply': (input) => core.previewApplyTemplates(ui(), input),
+    'templates:apply': (input) => core.applyTemplates(ui(), input),
+    'templates:previewPush': ({ id }) => core.previewPushTemplate(ui(), id),
+    'templates:push': (input) => core.pushTemplate(ui(), input),
     'templates:export': async ({ id }, sender) => {
-      const file = await core.exportTemplate(ui, id)
-      const win = BrowserWindow.fromWebContents(sender)
-      const options = {
+      const file = await core.exportTemplate(ui(), id)
+      const path = await saveDialog(sender, {
         title: 'Export Template',
         defaultPath: `${safeFileName(file.template.name)}.uni-template.json`,
         filters: [{ name: 'Uni Tracker template', extensions: ['json'] }],
-      }
-      const r = win
-        ? await dialog.showSaveDialog(win, options)
-        : await dialog.showSaveDialog(options)
-      if (r.canceled || !r.filePath) return { saved: false }
-      await writeFile(r.filePath, `${JSON.stringify(file, null, 2)}\n`, 'utf8')
-      return { saved: true, path: r.filePath }
+      })
+      if (!path) return { saved: false }
+      await writeFile(path, `${JSON.stringify(file, null, 2)}\n`, 'utf8')
+      return { saved: true, path }
     },
     'templates:import': async (_input, sender) => {
-      const win = BrowserWindow.fromWebContents(sender)
-      const options = {
+      const path = await openDialog(sender, {
         title: 'Import Template',
-        properties: ['openFile' as const],
+        properties: ['openFile'],
         filters: [{ name: 'Uni Tracker template', extensions: ['json'] }],
-      }
-      const r = win
-        ? await dialog.showOpenDialog(win, options)
-        : await dialog.showOpenDialog(options)
-      const path = r.filePaths[0]
-      if (r.canceled || !path) return null
+      })
+      if (!path) return null
       if ((await stat(path)).size > MAX_TEMPLATE_FILE_BYTES) {
         throw new core.CoreError('That file is too large to be a template (over 1 MB)')
       }
@@ -125,13 +206,78 @@ export function registerIpc(ctx: IpcContext): void {
       } catch {
         throw new core.CoreError('That file is not valid JSON')
       }
-      return core.importTemplate(ui, data)
+      return core.importTemplate(ui(), data)
     },
 
-    'views:list': () => core.listViews(ui),
-    'views:create': (input) => core.createView(ui, input),
-    'views:update': (input) => core.updateView(ui, input),
-    'views:delete': ({ id }) => core.deleteView(ui, id),
+    'views:list': () => core.listViews(ui()),
+    'views:create': (input) => core.createView(ui(), input),
+    'views:update': (input) => core.updateView(ui(), input),
+    'views:delete': ({ id }) => core.deleteView(ui(), id),
+
+    'import:open': async (_input, sender) => {
+      const path = await openDialog(sender, {
+        title: 'Import Spreadsheet',
+        properties: ['openFile'],
+        filters: [{ name: 'Spreadsheet', extensions: ['xlsx', 'csv'] }],
+      })
+      if (!path) return null
+      if ((await stat(path)).size > core.MAX_IMPORT_FILE_BYTES) {
+        throw new core.CoreError('That file is too large to import (over 10 MB)')
+      }
+      const wb = await core.readSpreadsheet(await readFile(path), basename(path))
+      if (!wb.sheets.some((s) => s.rows.length)) {
+        throw new core.CoreError('That file has no rows to import')
+      }
+      const token = crypto.randomUUID()
+      imports.set(token, wb)
+      for (const old of [...imports.keys()].slice(0, -MAX_OPEN_IMPORTS)) imports.delete(old)
+      return summarize(token, wb)
+    },
+    'import:preview': ({ token, sheet, mapping, options }) => {
+      const s = sheetFor(token, sheet)
+      return core.previewImport(ui(), s.wb.fileName, s.sheet, mapping, options)
+    },
+    'import:run': async ({ token, sheet, mapping, options }) => {
+      const s = sheetFor(token, sheet)
+      const result = await core.runImport(ui(), s.wb.fileName, s.sheet, mapping, options)
+      imports.delete(token)
+      return result
+    },
+    'import:close': ({ token }) => {
+      imports.delete(token)
+    },
+    'import:listPresets': () => core.listImportPresets(ui()),
+    'import:savePreset': (input) => core.saveImportPreset(ui(), input),
+    'import:deletePreset': ({ name }) => core.deleteImportPreset(ui(), name),
+
+    'export:programs': async (input, sender) => {
+      const table = await core.programsTable(ui(), input)
+      const ext = input.format
+      const path = await saveDialog(sender, {
+        title: 'Export Programs',
+        defaultPath: `${safeFileName(table.name, 'Programs')} ${fileStamp()}.${ext}`,
+        filters: [
+          ext === 'xlsx'
+            ? { name: 'Excel workbook', extensions: ['xlsx'] }
+            : { name: 'CSV', extensions: ['csv'] },
+        ],
+      })
+      if (!path) return { saved: false }
+      if (ext === 'xlsx') await writeFile(path, await core.tableToXlsx(table))
+      else await writeFile(path, `\uFEFF${core.tableToCsv(table)}\r\n`, 'utf8')
+      return { saved: true, path }
+    },
+    'export:json': async (_input, sender) => {
+      const path = await saveDialog(sender, {
+        title: 'Export All Data as JSON',
+        defaultPath: `Uni Tracker dump ${fileStamp()}.json`,
+        filters: [{ name: 'JSON', extensions: ['json'] }],
+      })
+      if (!path) return { saved: false }
+      const dump = core.dumpDatabase(ctx.db.tracker)
+      await writeFile(path, `${JSON.stringify(dump, null, 2)}\n`, 'utf8')
+      return { saved: true, path }
+    },
   }
 
   for (const channel of Object.keys(handlers) as Channel[]) {
