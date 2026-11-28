@@ -11,6 +11,8 @@ import type {
   requirementTemplate,
   savedView,
 } from '../db/schema.ts'
+import type { Countdown, Moment, UnverifiedReason, Urgency } from '../dates.ts'
+import type { Stage } from '../enums.ts'
 import type { ApplyPlan } from './templatePlan.ts'
 
 export type Program = typeof program.$inferSelect
@@ -88,4 +90,76 @@ export type PushPreview = {
     programName: string
     appliedVersion: number
   })[]
+}
+
+// ── Dates and calendar ─────────────────────────────────────────────────────
+
+/** The program an event belongs to, with what the calendar filters and colours by. */
+export type EventProgram = Pick<
+  Program,
+  'id' | 'university' | 'programName' | 'department' | 'country' | 'degreeLevel' | 'stage'
+> & {
+  fieldTags: string[]
+  /** Values of select / multi_select fields by key (one entry per chosen option). */
+  selectValues: Record<string, string[]>
+}
+
+/** A live date event with its moments computed for the home zone. */
+export type EventView = DateEvent & {
+  start: Moment
+  /** Window close (end_date, 23:59 in the event's zone); null when there is no end date. */
+  end: Moment | null
+  unverified: UnverifiedReason[]
+  /** From the time of the query to the start, and to the end of a window. */
+  countdown: Countdown
+  endCountdown: Countdown | null
+  /** Home-zone calendar days from today to the start (negative = past). */
+  daysLeft: number
+  program: EventProgram | null
+}
+
+export type ProgramDates = {
+  homeTimezone: string
+  today: string
+  nextDeadline: EventView | null
+  events: EventView[]
+}
+
+export type CalendarData = {
+  homeTimezone: string
+  today: string
+  events: EventView[]
+}
+
+/** One dated row on the dashboard: an event's start, or a window's close. */
+export type DashboardItem = {
+  event: EventView
+  part: 'start' | 'end'
+  moment: Moment
+  daysLeft: number
+  countdown: Countdown
+  urgency: Urgency
+}
+
+export type Dashboard = {
+  homeTimezone: string
+  today: string
+  /** Earliest upcoming *_deadline across all programs. */
+  nextDeadline: EventView | null
+  /** Events in the next 30 days (home zone), soonest first. */
+  upcoming: DashboardItem[]
+  /** Application windows opening in the current home-zone month. */
+  opensThisMonth: EventView[]
+  stageCounts: { stage: Stage; count: number }[]
+  /** Fields marked show_as_tag, to pick the tag count from. */
+  tagFields: { key: string; label: string }[]
+  tagField: string | null
+  tagCounts: { value: string; label: string; count: number }[]
+  unverified: {
+    /** Upcoming date events that are unverified, estimated or have an assumed zone. */
+    dates: EventView[]
+    /** Programs with unverified or estimated requirement values. */
+    fields: { programId: string; university: string; programName: string; labels: string[] }[]
+  }
+  programCount: number
 }

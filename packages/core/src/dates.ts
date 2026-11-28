@@ -1,8 +1,14 @@
 // All date and time handling goes through this module. Other code must not do
-// bare JS Date arithmetic. Later phases add zoned conversion (date + time +
-// IANA timezone → home timezone), countdowns and DST-safe reminders here.
+// bare JS Date arithmetic. Web-safe (no Node imports): the renderer uses it
+// through '@uni/core/shared'.
+//
+// A date event is a calendar date, an optional wall time and an IANA zone (the
+// university's). Its moment is that wall time in that zone; screens show it
+// converted to the home zone from my_profile. Day counts and reminders step
+// calendar days in a zone, never 24-hour blocks, so DST changes cannot shift
+// them.
 import { format } from 'date-fns'
-import { formatInTimeZone } from 'date-fns-tz'
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
 
 export type Clock = () => Date
 
@@ -141,4 +147,228 @@ export function parseLooseDate(text: string, today: string): LooseDate | null {
     return done(Number(m[3]), a, b, b <= 12 && a !== b)
   }
   return null
+}
+
+// ── Zoned moments ──────────────────────────────────────────────────────────
+
+/** Wall time used for a deadline that has no time of its own. */
+export const DEADLINE_DEFAULT_TIME = '23:59'
+/** Home-zone wall time at which "N days before" reminders fire. */
+export const REMINDER_TIME = '09:00'
+
+/** Kinds whose name ends in `_deadline` (final, priority, funding, …). */
+export function isDeadlineKind(kind: string): boolean {
+  return kind.endsWith('_deadline')
+}
+
+/** 'YYYY-MM-DD' plus `days` calendar days (negative to go back). */
+export function addDaysToDate(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
+/** Calendar days from `from` to `to` (both 'YYYY-MM-DD'); negative when `to` is earlier. */
+export function daysBetweenDates(from: string, to: string): number {
+  const utc = (s: string) => {
+    const [y, m, d] = s.split('-').map(Number) as [number, number, number]
+    return Date.UTC(y, m - 1, d)
+  }
+  return Math.round((utc(to) - utc(from)) / 86_400_000)
+}
+
+/** The instant at which wall-clock `date` + `time` ('HH:mm') happens in `timezone`. */
+export function zonedInstant(date: string, time: string, timezone: string): Date {
+  return fromZonedTime(`${date}T${time}:00`, timezone)
+}
+
+/** Wall-clock date and time of an instant in a zone. */
+export function wallClock(at: Date, timezone: string): { date: string; time: string } {
+  return {
+    date: formatInTimeZone(at, timezone, 'yyyy-MM-dd'),
+    time: formatInTimeZone(at, timezone, 'HH:mm'),
+  }
+}
+
+/** Short zone name at that instant, e.g. "MST", "GMT+6". */
+export function zoneAbbreviation(at: Date, timezone: string): string {
+  return formatInTimeZone(at, timezone, 'zzz')
+}
+
+/** Long zone name at that instant, e.g. "Mountain Standard Time". */
+export function zoneLongName(at: Date, timezone: string): string {
+  return formatInTimeZone(at, timezone, 'zzzz')
+}
+
+/** Formats an instant in a zone with a date-fns pattern. */
+export function formatZoned(at: Date, timezone: string, pattern: string): string {
+  return formatInTimeZone(at, timezone, pattern)
+}
+
+/** `minutes` later (negative: earlier). Exact elapsed time, not wall-clock. */
+export function addMinutes(at: Date, minutes: number): Date {
+  return new Date(at.getTime() + minutes * 60_000)
+}
+
+/** The same wall-clock time `days` calendar days later in `timezone` (DST-safe). */
+export function addDaysInZone(at: Date, days: number, timezone: string): Date {
+  const w = wallClock(at, timezone)
+  const seconds = formatInTimeZone(at, timezone, 'ss.SSS')
+  return fromZonedTime(`${addDaysToDate(w.date, days)}T${w.time}:${seconds}`, timezone)
+}
+
+export type MomentInput = { kind: string; date: string; time: string | null; timezone: string }
+
+export type Moment = {
+  /** UTC instant, ISO-8601. All-day events use local midnight. */
+  instant: string
+  /** No wall time (and not a deadline): shown on its own date, not converted. */
+  allDay: boolean
+  /** Where the event happens: the university's zone. */
+  local: { date: string; time: string | null; timezone: string; zone: string; zoneName: string }
+  /** Converted to the home zone. All-day events keep their local date. */
+  home: { date: string; time: string | null; timezone: string; zone: string }
+}
+
+/**
+ * A date event's moment: `date` + `time` in its own zone (deadlines without a
+ * time use 23:59), converted to the home zone.
+ */
+export function eventMoment(e: MomentInput, homeTz: string): Moment {
+  const time = e.time ?? (isDeadlineKind(e.kind) ? DEADLINE_DEFAULT_TIME : null)
+  const at = zonedInstant(e.date, time ?? '00:00', e.timezone)
+  const home = wallClock(at, homeTz)
+  return {
+    instant: at.toISOString(),
+    allDay: time === null,
+    local: {
+      date: e.date,
+      time,
+      timezone: e.timezone,
+      zone: zoneAbbreviation(at, e.timezone),
+      zoneName: zoneLongName(at, e.timezone),
+    },
+    home:
+      time === null
+        ? { date: e.date, time: null, timezone: homeTz, zone: zoneAbbreviation(at, homeTz) }
+        : { ...home, timezone: homeTz, zone: zoneAbbreviation(at, homeTz) },
+  }
+}
+
+export type Countdown = {
+  /** Whole calendar days left, stepping days in `timezone` (DST-safe). */
+  days: number
+  hours: number
+  minutes: number
+  overdue: boolean
+}
+
+/**
+ * Time left from `now` until `target`. Days are counted by stepping calendar
+ * days at the same wall time in `timezone`, so a day that is 23 or 25 hours
+ * long across a DST change still counts as one day.
+ */
+export function countdown(target: Date, now: Date, timezone: string): Countdown {
+  const overdue = target.getTime() < now.getTime()
+  const [from, to] = overdue ? [target, now] : [now, target]
+  const fromWall = wallClock(from, timezone)
+  const toWall = wallClock(to, timezone)
+  let days = daysBetweenDates(fromWall.date, toWall.date)
+  let anchor = addDaysInZone(from, days, timezone)
+  while (days > 0 && anchor.getTime() > to.getTime()) {
+    days -= 1
+    anchor = addDaysInZone(from, days, timezone)
+  }
+  const rest = Math.floor((to.getTime() - anchor.getTime()) / 60_000)
+  return { days, hours: Math.floor(rest / 60), minutes: rest % 60, overdue }
+}
+
+/** "4 days, 3 hours", "5 h 20 min", "12 min" (no "in"/"ago"). */
+export function countdownSpan(c: Countdown): string {
+  const unit = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+  if (c.days > 0)
+    return c.hours > 0 ? `${unit(c.days, 'day')}, ${unit(c.hours, 'hour')}` : unit(c.days, 'day')
+  if (c.hours > 0) return c.minutes > 0 ? `${c.hours} h ${c.minutes} min` : `${c.hours} h`
+  return `${Math.max(c.minutes, 1)} min`
+}
+
+/** "in 4 days, 3 hours" or "2 days ago". */
+export function countdownText(c: Countdown): string {
+  return c.overdue ? `${countdownSpan(c)} ago` : `in ${countdownSpan(c)}`
+}
+
+// ── Rules on date events ───────────────────────────────────────────────────
+
+export type VerifyInput = { verified: boolean; isEstimated: boolean; timezoneAssumed: boolean }
+export type UnverifiedReason = 'not_verified' | 'estimated' | 'timezone_assumed'
+
+/** Why a date event counts as unverified; empty = verified. */
+export function unverifiedReasons(e: VerifyInput): UnverifiedReason[] {
+  const out: UnverifiedReason[] = []
+  if (!e.verified) out.push('not_verified')
+  if (e.isEstimated) out.push('estimated')
+  if (e.timezoneAssumed) out.push('timezone_assumed')
+  return out
+}
+
+export function isUnverified(e: VerifyInput): boolean {
+  return unverifiedReasons(e).length > 0
+}
+
+/**
+ * The next deadline: the earliest event whose kind ends in `_deadline` and
+ * whose moment is at or after `now`.
+ */
+export function nextDeadline<T extends MomentInput>(
+  events: T[],
+  now: Date,
+  homeTz: string,
+): T | null {
+  let best: { e: T; at: number } | null = null
+  for (const e of events) {
+    if (!isDeadlineKind(e.kind)) continue
+    const at = Date.parse(eventMoment(e, homeTz).instant)
+    if (at < now.getTime()) continue
+    if (!best || at < best.at) best = { e, at }
+  }
+  return best?.e ?? null
+}
+
+export type Urgency = 'overdue' | 'critical' | 'soon' | 'upcoming' | 'later'
+
+/** Urgency by calendar days left in the home zone. */
+export function urgency(daysLeft: number): Urgency {
+  if (daysLeft < 0) return 'overdue'
+  if (daysLeft <= 2) return 'critical'
+  if (daysLeft <= 7) return 'soon'
+  if (daysLeft <= 14) return 'upcoming'
+  return 'later'
+}
+
+export type ReminderMoment = {
+  /** Days before the event, from remind_days_before. */
+  daysBefore: number
+  /** When the reminder is due (UTC ISO). */
+  at: string
+}
+
+/**
+ * When each `remind_days_before` reminder is due: 09:00 home time, that many
+ * calendar days before the event's home-zone date. A reminder never falls
+ * after the event itself (a same-day event at 08:00 is reminded at 08:00).
+ */
+export function reminderMoments(
+  eventInstant: string,
+  daysBefore: number[],
+  homeTz: string,
+): ReminderMoment[] {
+  const event = new Date(eventInstant)
+  const homeDate = wallClock(event, homeTz).date
+  const seen = new Set<number>()
+  return daysBefore
+    .filter((n) => Number.isInteger(n) && n >= 0 && !seen.has(n) && seen.add(n))
+    .sort((a, b) => b - a)
+    .map((n) => {
+      const at = zonedInstant(addDaysToDate(homeDate, -n), REMINDER_TIME, homeTz)
+      return { daysBefore: n, at: (at.getTime() > event.getTime() ? event : at).toISOString() }
+    })
 }

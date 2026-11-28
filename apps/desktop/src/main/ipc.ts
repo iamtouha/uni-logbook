@@ -16,7 +16,9 @@ import {
   contract,
   type AppInfo,
   type Input,
+  type LiveCalendarInfo,
   type Output,
+  type ReminderSettings,
   type RestoreSummary,
 } from '../shared/ipc.ts'
 
@@ -32,6 +34,19 @@ export type IpcContext = {
   launchBackup: BackupInfo | null
   /** True when the IPC call comes from our own renderer page. */
   isTrustedSender: (event: IpcMainInvokeEvent) => boolean
+  /** Called after any IPC call that changed the database. */
+  onDataChanged: () => void
+  liveCalendar: { info: () => LiveCalendarInfo; reveal: () => void }
+  reminders: {
+    get: () => Promise<ReminderSettings>
+    set: (patch: {
+      notificationsEnabled?: boolean
+      openAtLogin?: boolean
+    }) => Promise<ReminderSettings>
+    test: () => void
+  }
+  /** Program a clicked notification asked to open, cleared once read. */
+  takeNavigation: () => { programId: string } | null
 }
 
 type Handlers = {
@@ -267,6 +282,37 @@ export function registerIpc(ctx: IpcContext): void {
       else await writeFile(path, `\uFEFF${core.tableToCsv(table)}\r\n`, 'utf8')
       return { saved: true, path }
     },
+    'app:takeNavigation': () => ctx.takeNavigation(),
+
+    'dates:forProgram': ({ programId }) => core.listProgramDates(ui(), programId),
+    'dates:create': (input) => core.createDateEvent(ui(), input),
+    'dates:update': (input) => core.updateDateEvent(ui(), input),
+    'dates:delete': ({ id }) => core.deleteDateEvent(ui(), id),
+    'dates:reschedule': (input) => core.rescheduleDateEvent(ui(), input),
+
+    'calendar:list': () => core.listCalendarEvents(ui()),
+    'calendar:exportIcs': async ({ eventIds, spans }, sender) => {
+      const events = await core.eventViews(ui(), eventIds)
+      if (events.length === 0) throw new core.CoreError('No events to export')
+      const path = await saveDialog(sender, {
+        title: 'Export Calendar',
+        defaultPath: `Uni Tracker calendar ${fileStamp()}.ics`,
+        filters: [{ name: 'iCalendar', extensions: ['ics'] }],
+      })
+      if (!path) return { saved: false }
+      const ics = core.eventsToIcs(events, { name: 'Uni Tracker', spans, now: new Date() })
+      await writeFile(path, ics, 'utf8')
+      return { saved: true, path }
+    },
+    'calendar:liveFile': () => ctx.liveCalendar.info(),
+    'calendar:revealLiveFile': () => ctx.liveCalendar.reveal(),
+
+    'dashboard:get': (input) => core.dashboard(ui(), input ?? {}),
+
+    'reminders:getSettings': () => ctx.reminders.get(),
+    'reminders:setSettings': (patch) => ctx.reminders.set(patch),
+    'reminders:test': () => ctx.reminders.test(),
+
     'export:json': async (_input, sender) => {
       const path = await saveDialog(sender, {
         title: 'Export All Data as JSON',
@@ -280,6 +326,20 @@ export function registerIpc(ctx: IpcContext): void {
     },
   }
 
+  // Writes are noticed by the connection's change counter (restore swaps the
+  // connection, which counts as a change too), so the live calendar file and
+  // the reminder scheduler follow every write without a list of write channels.
+  const changeCount = (t: Tracker) =>
+    (t.sqlite.prepare('SELECT total_changes() AS n').get() as { n: number }).n
+  let seen = { tracker: ctx.db.tracker, changes: changeCount(ctx.db.tracker) }
+  function noticeChanges() {
+    const t = ctx.db.tracker
+    const changes = changeCount(t)
+    if (t === seen.tracker && changes === seen.changes) return
+    seen = { tracker: t, changes }
+    ctx.onDataChanged()
+  }
+
   for (const channel of Object.keys(handlers) as Channel[]) {
     ipcMain.handle(channel, async (event, raw: unknown) => {
       if (!ctx.isTrustedSender(event)) throw new Error('Untrusted IPC sender')
@@ -289,6 +349,8 @@ export function registerIpc(ctx: IpcContext): void {
         return await handler(input, event.sender)
       } catch (err) {
         throw toUserError(err, channel)
+      } finally {
+        noticeChanges()
       }
     })
   }

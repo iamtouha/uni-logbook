@@ -2,6 +2,8 @@
 // Import as '@uni/core/shared' from the renderer; the root '@uni/core' entry
 // re-exports all of this plus the Node-only database services.
 export * from '../enums.ts'
+export * from '../dates.ts'
+export * from './events.ts'
 export * from './schemas.ts'
 export * from './fields.ts'
 export * from './ranking.ts'

@@ -383,6 +383,69 @@ export const TemplateFile = z.object({
 })
 export type TemplateFile = z.infer<typeof TemplateFile>
 
+// ── Date events ────────────────────────────────────────────────────────────
+
+const RemindDaysBefore = z
+  .array(z.int().min(0, 'Use 0 or more days').max(365, 'At most 365 days'))
+  .max(10, 'At most 10 reminders')
+
+const dateEventFields = {
+  kind: z.enum(DATE_EVENT_KINDS),
+  label: optText(100),
+  date: IsoDate,
+  /** Wall time in `timezone`; deadlines without one use 23:59. */
+  time: WallTime.nullish(),
+  timezone: Timezone,
+  timezoneAssumed: z.boolean(),
+  /** Last day of a window (e.g. applications open Sep 1 – Dec 15). */
+  endDate: IsoDate.nullish(),
+  isEstimated: z.boolean(),
+  sourceUrl: HttpUrl.nullish(),
+  verified: z.boolean(),
+  note: optText(5000),
+  remindDaysBefore: RemindDaysBefore,
+}
+
+function endNotBeforeStart(e: { date?: string; endDate?: string | null }, ctx: z.RefinementCtx) {
+  if (e.date && e.endDate && e.endDate < e.date) {
+    ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'The end date is before the start' })
+  }
+}
+
+export const DateEventCreate = z
+  .strictObject({
+    ...dateEventFields,
+    programId: Id,
+    timezoneAssumed: dateEventFields.timezoneAssumed.optional(),
+    isEstimated: dateEventFields.isEstimated.optional(),
+    verified: dateEventFields.verified.optional(),
+    remindDaysBefore: RemindDaysBefore.optional(),
+  })
+  .superRefine(endNotBeforeStart)
+export type DateEventCreate = z.input<typeof DateEventCreate>
+
+export const DateEventPatch = z.strictObject(dateEventFields).partial()
+export type DateEventPatch = z.input<typeof DateEventPatch>
+export const DateEventUpdate = z.strictObject({ id: Id, patch: DateEventPatch })
+
+/** Drag in the calendar: move the start, the end (window close) or the whole span. */
+export const RescheduleDateEvent = z.strictObject({
+  id: Id,
+  edge: z.enum(['start', 'end', 'span']),
+  days: z.int().min(-3650).max(3650),
+  /** Only for timed starts (week view). */
+  minutes: z.int().min(-1440).max(1440).default(0),
+})
+export type RescheduleDateEvent = z.input<typeof RescheduleDateEvent>
+
+export const CalendarExport = z.strictObject({
+  eventIds: z.array(Id).max(10_000),
+  /** Application windows as one span instead of "opens" and "closes" markers. */
+  spans: z.boolean().default(false),
+})
+
+export const DashboardInput = z.strictObject({ tagField: FieldKey.nullish() })
+
 // ── Checklist (template application adds items) ────────────────────────────
 
 export const ChecklistStatusSchema = z.enum(CHECKLIST_STATUSES)

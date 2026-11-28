@@ -1,11 +1,4 @@
-import type {
-  DateEventKind,
-  DegreeLevel,
-  FundingModel,
-  ProgramType,
-  Stage,
-  TuitionPeriod,
-} from '@uni/core/shared'
+import type { DegreeLevel, FundingModel, ProgramType, Stage, TuitionPeriod } from '@uni/core/shared'
 
 export const STAGE_LABELS: Record<Stage, string> = {
   researching: 'Researching',
@@ -57,21 +50,7 @@ export const PERIOD_LABELS: Record<TuitionPeriod, string> = {
   other: 'other',
 }
 
-export const DATE_KIND_LABELS: Record<DateEventKind, string> = {
-  application_opens: 'Application opens',
-  priority_deadline: 'Priority deadline',
-  funding_deadline: 'Funding deadline',
-  final_deadline: 'Final deadline',
-  scholarship_deadline: 'Scholarship deadline',
-  lor_deadline: 'Letter deadline',
-  document_deadline: 'Document deadline',
-  interview: 'Interview',
-  test_date: 'Test date',
-  decision_expected: 'Decision expected',
-  offer_response: 'Offer response',
-  follow_up: 'Follow-up',
-  custom: 'Custom',
-}
+export { DATE_KIND_LABELS } from '@uni/core/shared'
 
 export const MONTHS = [
   'Jan',

@@ -65,3 +65,99 @@ dialog.sheet[open] {
   outline: 3px solid rgb(47 91 211 / 0.35);
   outline-offset: 1px;
 }
+
+/* FullCalendar, styled as a native macOS calendar. */
+.uni-calendar .fc {
+  --fc-border-color: #e5e5ea;
+  --fc-page-bg-color: #fff;
+  --fc-neutral-bg-color: #fafafb;
+  --fc-today-bg-color: rgb(47 91 211 / 0.05);
+  --fc-list-event-hover-bg-color: #f2f5fd;
+  --fc-now-indicator-color: #d93025;
+  --fc-small-font-size: 11px;
+  font-size: 12px;
+}
+.uni-calendar .fc-theme-standard .fc-scrollgrid {
+  border: 0;
+}
+.uni-calendar .fc-theme-standard td,
+.uni-calendar .fc-theme-standard th {
+  border-color: #efeff2;
+}
+.uni-calendar .fc .fc-col-header-cell {
+  border-bottom-color: #e5e5ea;
+}
+.uni-calendar .fc .fc-col-header-cell-cushion {
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6e6e73;
+  text-decoration: none;
+}
+.uni-calendar .fc .fc-daygrid-day-number {
+  margin: 3px 4px 0 0;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1d1d1f;
+  text-decoration: none;
+}
+.uni-calendar .fc .fc-day-other .fc-daygrid-day-number {
+  color: #a1a1a6;
+}
+.uni-calendar .fc .fc-day-today .fc-daygrid-day-number {
+  background: #d93025;
+  color: #fff;
+}
+.uni-calendar .fc .fc-day-sat,
+.uni-calendar .fc .fc-day-sun {
+  background: #fafafb;
+}
+.uni-calendar .fc .fc-day-today {
+  background: var(--fc-today-bg-color);
+}
+.uni-calendar .fc-event.uni-event {
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: default;
+}
+.uni-calendar .fc-daygrid-event.uni-event {
+  margin-top: 1px;
+  padding: 0 3px;
+  border-width: 0 0 0 3px;
+}
+.uni-calendar .fc-event.uni-event .fc-event-time {
+  font-weight: 600;
+  opacity: 0.85;
+}
+.uni-calendar .fc-event.is-tz-assumed {
+  outline: 1.5px dashed #c98a2b;
+  outline-offset: -1.5px;
+}
+.uni-calendar .fc .fc-daygrid-more-link {
+  font-size: 11px;
+  color: #6e6e73;
+}
+.uni-calendar .fc .fc-timegrid-slot-label-cushion,
+.uni-calendar .fc .fc-timegrid-axis-cushion {
+  font-size: 11px;
+  color: #6e6e73;
+}
+.uni-calendar .fc .fc-list-day-cushion {
+  background: #fafafb;
+  font-size: 11px;
+  font-weight: 600;
+  color: #3a3a3c;
+}
+.uni-calendar .fc .fc-list-day-cushion a {
+  color: inherit;
+  text-decoration: none;
+}
+.uni-calendar .fc-theme-standard .fc-list {
+  border: 0;
+}
+.uni-calendar .fc .fc-list-empty {
+  background: #fff;
+  color: #6e6e73;
+}

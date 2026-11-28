@@ -14,6 +14,7 @@ import {
   ToolbarTitle,
 } from '../ui/controls.tsx'
 import { IconBack, IconExternal, IconTrash } from '../ui/icons.tsx'
+import { Dates } from './Dates.tsx'
 import { Overview } from './Overview.tsx'
 import { Requirements } from './Requirements.tsx'
 
@@ -103,6 +104,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
               value: 'requirements',
               label: `Requirements ${d.fields.length ? d.fields.length : ''}`,
             },
+            { value: 'dates', label: `Dates ${d.dates.length ? d.dates.length : ''}` },
           ]}
         />
       </div>
@@ -110,6 +112,8 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
       <div className="min-h-0 flex-1 overflow-auto bg-[#f2f2f5]">
         {tab === 'overview' ? (
           <Overview key={p.updatedAt} detail={d} />
+        ) : tab === 'dates' ? (
+          <Dates programId={id} />
         ) : (
           <div className="min-h-full bg-white">
             <Requirements detail={d} onApply={() => setSheet('apply')} />

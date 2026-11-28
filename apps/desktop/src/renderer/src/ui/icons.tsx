@@ -111,3 +111,22 @@ export const IconExport = (p: P) => (
     <path d="M12 15V4M7 9l5-5 5 5M5 20h14" />
   </Svg>
 )
+export const IconCalendar = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </Svg>
+)
+export const IconGauge = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 18a8 8 0 1 1 16 0" />
+    <path d="m12 14 4-5" />
+    <circle cx="12" cy="14" r="1" />
+  </Svg>
+)
+export const IconBell = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </Svg>
+)

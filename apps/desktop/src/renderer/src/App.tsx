@@ -1,12 +1,21 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import { CalendarScreen } from './calendar/CalendarScreen.tsx'
+import { DashboardScreen } from './dashboard/DashboardScreen.tsx'
 import { DatabaseScreen } from './DatabaseScreen.tsx'
-import { useQuery } from './lib/api.ts'
+import { call, useQuery } from './lib/api.ts'
 import { NavProvider, useNav, type Route } from './lib/nav.tsx'
 import { LibraryScreen } from './library/LibraryScreen.tsx'
 import { ProgramScreen } from './program/ProgramScreen.tsx'
 import { ProgramsScreen } from './programs/ProgramsScreen.tsx'
 import { cx } from './ui/controls.tsx'
-import { IconDatabase, IconLayers, IconPrograms, IconView } from './ui/icons.tsx'
+import {
+  IconCalendar,
+  IconDatabase,
+  IconGauge,
+  IconLayers,
+  IconPrograms,
+  IconView,
+} from './ui/icons.tsx'
 
 export function App() {
   return (
@@ -14,14 +23,34 @@ export function App() {
       <div className="flex h-full min-w-[960px] overflow-hidden">
         <Sidebar />
         <Screen />
+        <NotificationNavigation />
       </div>
     </NavProvider>
   )
 }
 
+/** Opens the program of a clicked reminder notification when the window comes forward. */
+function NotificationNavigation() {
+  const { go } = useNav()
+  useEffect(() => {
+    const take = () =>
+      void call('app:takeNavigation').then((n) => {
+        if (n) go({ name: 'program', id: n.programId, tab: 'dates' })
+      })
+    take()
+    window.addEventListener('focus', take)
+    return () => window.removeEventListener('focus', take)
+  }, [go])
+  return null
+}
+
 function Screen() {
   const { route } = useNav()
   switch (route.name) {
+    case 'dashboard':
+      return <DashboardScreen />
+    case 'calendar':
+      return <CalendarScreen />
     case 'programs':
       return <ProgramsScreen viewId={route.viewId} />
     case 'program':
@@ -81,6 +110,20 @@ function Sidebar() {
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto px-2.5 pb-2.5">
         <div className="flex flex-col gap-px">
           <span className="px-2 pb-1 text-[11px] font-semibold text-ink-3">Tracker</span>
+          <NavItem
+            to={{ name: 'dashboard' }}
+            active={route.name === 'dashboard'}
+            icon={<IconGauge />}
+          >
+            Dashboard
+          </NavItem>
+          <NavItem
+            to={{ name: 'calendar' }}
+            active={route.name === 'calendar'}
+            icon={<IconCalendar />}
+          >
+            Calendar
+          </NavItem>
           <NavItem
             to={{ name: 'programs' }}
             active={isPrograms}

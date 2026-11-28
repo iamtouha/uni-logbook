@@ -8,15 +8,8 @@ import {
   type ProgramPatch,
 } from '@uni/core/shared'
 import { errorMessage, mutate, useQuery } from '../lib/api.ts'
+import { FUNDING_LABELS, LEVEL_LABELS, PERIOD_LABELS, TYPE_LABELS } from '../lib/labels.ts'
 import {
-  DATE_KIND_LABELS,
-  FUNDING_LABELS,
-  LEVEL_LABELS,
-  PERIOD_LABELS,
-  TYPE_LABELS,
-} from '../lib/labels.ts'
-import {
-  Badge,
   Button,
   ErrorText,
   FormRow,
@@ -309,28 +302,13 @@ export function Overview({ detail }: { detail: ProgramDetail }) {
         </div>
       </Group>
 
-      {(detail.checklist.length > 0 || detail.dates.length > 0) && (
+      {detail.checklist.length > 0 && (
         <Group
           title="Added by templates"
           actions={
-            <span className="text-xs text-ink-3">
-              Editing arrives with the Dates and Checklist tabs
-            </span>
+            <span className="text-xs text-ink-3">Editing arrives with the Checklist tab</span>
           }
         >
-          {detail.dates.map((d) => (
-            <div
-              key={d.id}
-              className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0"
-            >
-              <span className="w-40 text-ink-2">{d.label || DATE_KIND_LABELS[d.kind]}</span>
-              <span className="flex-1">
-                {d.date}
-                {d.time ? `, ${d.time}` : ''} · {d.timezone}
-              </span>
-              {d.isEstimated && <Badge tone="amber">Estimated</Badge>}
-            </div>
-          ))}
           {detail.checklist.map((c) => (
             <div
               key={c.id}

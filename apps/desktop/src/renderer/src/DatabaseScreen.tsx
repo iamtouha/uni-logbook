@@ -43,6 +43,68 @@ function ActionRow({
 
 type Notice = { tone: 'ok' | 'error'; text: string }
 
+/** Desktop notifications, launch at login and the live calendar file. */
+function RemindersGroup() {
+  const settings = useQuery('reminders:getSettings')
+  const live = useQuery('calendar:liveFile')
+  const [error, setError] = useState<string | null>(null)
+  const s = settings.data
+  const set = (patch: { notificationsEnabled?: boolean; openAtLogin?: boolean }) => {
+    setError(null)
+    mutate('reminders:setSettings', patch).catch((err: unknown) => setError(errorMessage(err)))
+  }
+  return (
+    <Group
+      title="Reminders"
+      actions={error && <span className="text-xs text-[#c0261c]">{error}</span>}
+    >
+      <ActionRow
+        title="Desktop notifications"
+        hint={
+          s && !s.notificationsSupported
+            ? 'Notifications are not supported on this system.'
+            : 'At each date’s “remind me” days, 09:00 my time. Set per date on the Dates tab.'
+        }
+      >
+        <Button onClick={() => void call('reminders:test')} disabled={!s?.notificationsEnabled}>
+          Send Test
+        </Button>
+        <input
+          type="checkbox"
+          aria-label="Desktop notifications"
+          className="accent-accent"
+          checked={s?.notificationsEnabled ?? false}
+          disabled={!s}
+          onChange={(e) => set({ notificationsEnabled: e.target.checked })}
+        />
+      </ActionRow>
+      <ActionRow
+        title="Open at login"
+        hint="Starts Uni Tracker when you log in, so reminders arrive even if you forgot to open it."
+      >
+        <input
+          type="checkbox"
+          aria-label="Open at login"
+          className="accent-accent"
+          checked={s?.openAtLogin ?? false}
+          disabled={!s}
+          onChange={(e) => set({ openAtLogin: e.target.checked })}
+        />
+      </ActionRow>
+      <ActionRow
+        title="Live calendar file"
+        hint={
+          <span className="selectable font-mono break-all">{live.data?.path ?? 'Loading…'}</span>
+        }
+      >
+        <Button onClick={() => void call('calendar:revealLiveFile')} disabled={!live.data}>
+          Show in Finder
+        </Button>
+      </ActionRow>
+    </Group>
+  )
+}
+
 /** Local database status, import/export, backups and restore. */
 export function DatabaseScreen() {
   const nav = useNav()
@@ -74,7 +136,10 @@ export function DatabaseScreen() {
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-white">
       <Toolbar>
-        <ToolbarTitle title="Database" subtitle="Local file, import and export, backups" />
+        <ToolbarTitle
+          title="Database"
+          subtitle="Reminders, local file, import and export, backups"
+        />
         <Button
           disabled={!!busy || !i}
           onClick={() =>
@@ -115,6 +180,7 @@ export function DatabaseScreen() {
                 {notice.text}
               </p>
             )}
+            <RemindersGroup />
             <Group title="Database">
               <Row label="Status">
                 <span className="inline-flex items-center gap-2">

@@ -12,6 +12,12 @@
     "icons": "sh build/make-icons.sh"
   },
   "dependencies": {
+    "@fullcalendar/core": "~6.1.22",
+    "@fullcalendar/daygrid": "~6.1.22",
+    "@fullcalendar/interaction": "~6.1.22",
+    "@fullcalendar/list": "~6.1.22",
+    "@fullcalendar/react": "~6.1.22",
+    "@fullcalendar/timegrid": "~6.1.22",
     "@tanstack/react-table": "^9.3.1",
     "@uni/core": "^0.1.0",
     "exceljs": "^4.4.0",

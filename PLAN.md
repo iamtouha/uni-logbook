@@ -339,6 +339,7 @@ Each phase is one or two Claude Code sessions. At the end of each phase: run the
 - Calendar screen (month/week/list, filters, colour toggle, window spans, drag to reschedule with confirmation).
 - Dashboard; desktop notifications; `.ics` export and the live `.ics` file.
 - *Done when:* unit tests pass for time zone conversion (e.g. Dec 1 23:59 America/Denver = Dec 2 12:59 Asia/Dhaka) and for DST; "Applications open" markers show in the calendar; a reminder fires (tested with a fake clock).
+- *Status (28 Nov 2026):* done. Date math in `core/dates.ts` (zoned moments, DST-safe countdowns, next deadline, reminder moments, unverified rule); `date_event` service in `core/services/events.ts`; Dates tab, Calendar (FullCalendar 6, UTC mode showing home-zone wall times), Dashboard (follow-ups and letters are Phase 4 placeholders). Reminders: 09:00 home time N days before; only the latest passed reminder per event fires, while the event is still ahead; fired keys live in `reminders-fired.json` next to the DB. The live `.ics` is `calendar.ics` next to the DB, rewritten after every IPC write. MCP writes (Phase 5) do not yet refresh the live `.ics`.
 
 **Phase 4 — Outreach, letters and checklist**
 - Contacts, outreach log with auto follow-up events, recommenders, letter requests with reminders.

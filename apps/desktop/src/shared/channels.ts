@@ -50,6 +50,20 @@ export const CHANNELS = [
   'import:deletePreset',
   'export:programs',
   'export:json',
+  'app:takeNavigation',
+  'dates:forProgram',
+  'dates:create',
+  'dates:update',
+  'dates:delete',
+  'dates:reschedule',
+  'calendar:list',
+  'calendar:exportIcs',
+  'calendar:liveFile',
+  'calendar:revealLiveFile',
+  'dashboard:get',
+  'reminders:getSettings',
+  'reminders:setSettings',
+  'reminders:test',
 ] as const
 
 export type Channel = (typeof CHANNELS)[number]

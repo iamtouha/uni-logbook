@@ -6,6 +6,11 @@ import { z } from 'zod'
 import {
   ApplyTemplates,
   AttachField,
+  CalendarExport,
+  DashboardInput,
+  DateEventCreate,
+  DateEventUpdate,
+  RescheduleDateEvent,
   FieldDefinitionInput,
   FieldDefinitionUpdate,
   Id,
@@ -26,6 +31,10 @@ import {
   TemplateInput,
   TemplateUpdate,
   type ApplyPreview,
+  type CalendarData,
+  type Dashboard,
+  type DateEvent,
+  type ProgramDates,
   type FieldDefinition,
   type FieldValueRow,
   type ImportFile,
@@ -69,6 +78,21 @@ export type RestoreSummary = {
 }
 
 export type Saved = { saved: boolean; path?: string }
+
+export type LiveCalendarInfo = {
+  /** The .ics file kept up to date next to the database. */
+  path: string
+  /** Last time it was written, or null before the first write. */
+  updatedAt: string | null
+  events: number
+}
+
+export type ReminderSettings = {
+  notificationsEnabled: boolean
+  /** Opens the app when I log in, so reminders arrive. */
+  openAtLogin: boolean
+  notificationsSupported: boolean
+}
 
 /** A request against a file opened with import:open. */
 const ImportRequest = z.strictObject({
@@ -170,6 +194,33 @@ export const contract = {
   'export:programs': ch<Saved>()(ProgramsExport),
   /** Full JSON dump of every table, written through a save dialog. */
   'export:json': ch<Saved>()(none),
+
+  /** Program to open after a notification was clicked (cleared once read). */
+  'app:takeNavigation': ch<{ programId: string } | null>()(none),
+
+  'dates:forProgram': ch<ProgramDates>()(z.strictObject({ programId: Id })),
+  'dates:create': ch<DateEvent>()(DateEventCreate),
+  'dates:update': ch<DateEvent>()(DateEventUpdate),
+  'dates:delete': ch<void>()(byId),
+  'dates:reschedule': ch<DateEvent>()(RescheduleDateEvent),
+
+  'calendar:list': ch<CalendarData>()(none),
+  /** Writes the given events to an .ics file chosen in a save dialog. */
+  'calendar:exportIcs': ch<Saved>()(CalendarExport),
+  'calendar:liveFile': ch<LiveCalendarInfo>()(none),
+  'calendar:revealLiveFile': ch<void>()(none),
+
+  'dashboard:get': ch<Dashboard>()(DashboardInput.optional()),
+
+  'reminders:getSettings': ch<ReminderSettings>()(none),
+  'reminders:setSettings': ch<ReminderSettings>()(
+    z.strictObject({
+      notificationsEnabled: z.boolean().optional(),
+      openAtLogin: z.boolean().optional(),
+    }),
+  ),
+  /** Shows a sample notification. */
+  'reminders:test': ch<void>()(none),
 } as const satisfies Record<Channel, { input: z.ZodType; output: unknown }>
 
 export type Input<C extends Channel> = z.input<(typeof contract)[C]['input']>

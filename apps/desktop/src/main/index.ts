@@ -1,14 +1,26 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { app, BrowserWindow, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { app, BrowserWindow, Notification, session, shell, type IpcMainInvokeEvent } from 'electron'
 import {
   backupsDirFor,
+  countdownText,
   createBackup,
   ensureStarterTemplate,
+  eventViews,
+  getSetting,
   openTracker,
+  partTitle,
+  reminderSource,
+  reminderText,
+  setSetting,
   type BackupInfo,
+  type Ctx,
+  type DueReminder,
 } from '@uni/core'
+import type { ReminderSettings } from '../shared/ipc.ts'
 import { registerIpc, type DbHolder } from './ipc.ts'
+import { createLiveCalendar } from './liveCalendar.ts'
+import { createReminderScheduler, type FiredStore } from './reminders.ts'
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
 const rendererFile = join(__dirname, '../renderer/index.html')
@@ -18,6 +30,11 @@ const appIcon = join(__dirname, '../../build/icon.png')
 const hasAppIcon = existsSync(appIcon)
 /** The open database; restoring a backup swaps the connection inside. */
 let holder: DbHolder | null = null
+let mainWindow: BrowserWindow | null = null
+/** Program a clicked notification wants opened; the renderer collects it on focus. */
+let pendingNavigation: { programId: string } | null = null
+/** More reminders than this at once become one summary notification. */
+const MAX_SEPARATE_NOTIFICATIONS = 3
 
 function databasePath(): string {
   return process.env.TRACKER_DB?.trim() || join(app.getPath('userData'), 'tracker.db')
@@ -60,6 +77,51 @@ function hardenContents(): void {
   })
 }
 
+/** Shows the window (re-creating it after it was closed), optionally opening a program. */
+function focusApp(programId?: string): void {
+  if (programId) pendingNavigation = { programId }
+  const win = mainWindow ?? createWindow()
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
+function showReminders(due: DueReminder[]): void {
+  if (!Notification.isSupported() || due.length === 0) return
+  if (due.length > MAX_SEPARATE_NOTIFICATIONS) {
+    const lines = due.map((d) => {
+      const c = d.part === 'end' ? d.event.endCountdown! : d.event.countdown
+      const who = d.event.program ? ` · ${d.event.program.university}` : ''
+      return `${partTitle(d.event, d.part)} ${countdownText(c)}${who}`
+    })
+    const n = new Notification({ title: `${due.length} dates coming up`, body: lines.join('\n') })
+    n.on('click', () => focusApp())
+    n.show()
+    return
+  }
+  for (const d of due) {
+    const text = reminderText(d.event, d.part, d.daysBefore)
+    const n = new Notification({ title: text.title, body: text.body })
+    n.on('click', () => focusApp(d.event.programId ?? undefined))
+    n.show()
+  }
+}
+
+/** Fired reminder keys, in a small JSON file next to the database (not in it: no change_log noise). */
+function firedStore(path: string): FiredStore {
+  return {
+    load: () => {
+      try {
+        const data: unknown = JSON.parse(readFileSync(path, 'utf8'))
+        return Array.isArray(data) ? data.filter((k): k is string => typeof k === 'string') : []
+      } catch {
+        return []
+      }
+    },
+    save: (keys) => writeFileSync(path, JSON.stringify(keys), 'utf8'),
+  }
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -82,6 +144,10 @@ function createWindow(): BrowserWindow {
     },
   })
   win.once('ready-to-show', () => win.show())
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null
+  })
+  mainWindow = win
   if (devServerUrl) void win.loadURL(devServerUrl)
   else void win.loadFile(rendererFile)
   return win
@@ -103,6 +169,24 @@ void app.whenReady().then(async () => {
   // Optional neutral starter, created once per database ("Basic application").
   await ensureStarterTemplate({ tracker, actor: 'import', clientName: 'starter' })
 
+  const db = holder
+  const ui = (): Ctx => ({ tracker: db.tracker, actor: 'ui' })
+  // Data folder = the database's folder, so TRACKER_DB runs keep their files apart.
+  const dataFolder = dirname(dbPath)
+  const liveCalendar = createLiveCalendar(join(dataFolder, 'calendar.ics'), () => eventViews(ui()))
+  const notificationsEnabled = async () =>
+    (await getSetting<boolean>(ui(), 'notifications_enabled')) !== false
+  const scheduler = createReminderScheduler({
+    load: async () => ({ enabled: await notificationsEnabled(), ...(await reminderSource(ui())) }),
+    notify: showReminders,
+    store: firedStore(join(dataFolder, 'reminders-fired.json')),
+  })
+  const reminderSettings = async (): Promise<ReminderSettings> => ({
+    notificationsEnabled: await notificationsEnabled(),
+    openAtLogin: app.getLoginItemSettings().openAtLogin,
+    notificationsSupported: Notification.isSupported(),
+  })
+
   registerIpc({
     db: holder,
     dbPath,
@@ -111,6 +195,41 @@ void app.whenReady().then(async () => {
     appVersion: app.getVersion(),
     launchBackup,
     isTrustedSender: (event: IpcMainInvokeEvent) => isAppUrl(event.senderFrame?.url),
+    onDataChanged: () => {
+      liveCalendar.schedule()
+      void scheduler.tick().catch((err: unknown) => console.error('[reminders]', err))
+    },
+    liveCalendar: {
+      info: liveCalendar.info,
+      reveal: () => shell.showItemInFolder(liveCalendar.info().path),
+    },
+    reminders: {
+      get: reminderSettings,
+      set: async ({ notificationsEnabled: on, openAtLogin }) => {
+        if (on !== undefined) await setSetting(ui(), 'notifications_enabled', on)
+        if (openAtLogin !== undefined) app.setLoginItemSettings({ openAtLogin })
+        return reminderSettings()
+      },
+      test: () => {
+        if (!Notification.isSupported()) return
+        new Notification({
+          title: 'Reminders are on',
+          body: 'Uni Tracker will remind you before each date, at the days set on it.',
+        }).show()
+      },
+    },
+    takeNavigation: () => {
+      const n = pendingNavigation
+      pendingNavigation = null
+      return n
+    },
+  })
+
+  await liveCalendar.write().catch((err: unknown) => console.error('[live calendar]', err))
+  scheduler.start()
+  app.on('will-quit', () => {
+    scheduler.stop()
+    liveCalendar.stop()
   })
 
   createWindow()
