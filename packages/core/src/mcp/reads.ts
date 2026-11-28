@@ -29,6 +29,7 @@ import { getProgram, listPrograms } from '../services/programs.ts'
 import { homeTimezone } from '../services/settings.ts'
 import { listTemplates, getTemplate } from '../services/templates.ts'
 import { getPendingChange, getWriteMode } from './gate.ts'
+import { CV_READ_OPS } from './cvOps.ts'
 
 export type ReadOp<S extends z.ZodType = z.ZodType> = {
   description: string
@@ -362,6 +363,7 @@ async function search(ctx: Ctx, text: string) {
 }
 
 export const READ_OPS = {
+  ...CV_READ_OPS,
   list_programs: op({
     description:
       'List programs, optionally filtered by country, degree level, stage, tag chip (e.g. "tier:high"), text, or custom field values. Each row has the next deadline.',

@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { ImportFile } from '@uni/core/shared'
-import type { Backup } from '../../shared/ipc.ts'
+import type { Backup, UpdateStatus } from '../../shared/ipc.ts'
 import { ImportSheet, openImportFile } from './import/ImportSheet.tsx'
 import { call, errorMessage, mutate, useQuery } from './lib/api.ts'
 import { useNav } from './lib/nav.tsx'
@@ -123,6 +123,92 @@ function RemindersGroup() {
   )
 }
 
+/** The in-app update status: fetched once, then pushed by main as it changes. */
+function useUpdateStatus(): UpdateStatus | null {
+  const [status, setStatus] = useState<UpdateStatus | null>(null)
+  useEffect(() => {
+    let live = true
+    void call('updates:status').then((s) => live && setStatus(s))
+    const off = window.api.onUpdateStatus(setStatus)
+    return () => {
+      live = false
+      off()
+    }
+  }, [])
+  return status
+}
+
+function updateHint(s: UpdateStatus): string {
+  if (s.mode === 'off') return 'Updates are checked only in the installed app.'
+  switch (s.state) {
+    case 'checking':
+      return 'Checking for updates…'
+    case 'none':
+      return 'Uni Logbook is up to date.'
+    case 'available':
+      return `Version ${s.version} is available. This copy can’t update itself (it isn’t signed with an Apple Developer ID): download it and replace the app.`
+    case 'downloading':
+      return `Downloading version ${s.version}… ${s.percent ?? 0}%`
+    case 'ready':
+      return `Version ${s.version} is ready. It installs when you restart or quit.`
+    case 'error':
+      return `Couldn’t check for updates: ${s.error ?? 'unknown error'}`
+    default:
+      return s.autoCheck
+        ? 'Checks GitHub for a new version at launch and every few hours.'
+        : 'Automatic checks are off.'
+  }
+}
+
+/** Version, update check and install (Windows, signed macOS) or download link. */
+function UpdatesGroup() {
+  const s = useUpdateStatus()
+  const [error, setError] = useState<string | null>(null)
+  const run = (p: Promise<unknown>) => {
+    setError(null)
+    p.catch((err: unknown) => setError(errorMessage(err)))
+  }
+  const off = !s || s.mode === 'off'
+  return (
+    <Group title="Updates" actions={error && <span className="text-xs text-danger">{error}</span>}>
+      <ActionRow
+        title={s ? `Version ${s.currentVersion}` : 'Version'}
+        hint={s ? updateHint(s) : 'Loading…'}
+      >
+        {s?.state === 'ready' ? (
+          <Button variant="primary" onClick={() => run(call('updates:install'))}>
+            Restart to Update
+          </Button>
+        ) : s?.state === 'available' ? (
+          <Button variant="primary" onClick={() => run(call('updates:install'))}>
+            Download…
+          </Button>
+        ) : (
+          <Button
+            disabled={off || s.state === 'checking' || s.state === 'downloading'}
+            onClick={() => run(call('updates:check'))}
+          >
+            Check Now
+          </Button>
+        )}
+      </ActionRow>
+      <ActionRow
+        title="Check automatically"
+        hint="Only asks GitHub for the latest release. Your data stays on this computer."
+      >
+        <input
+          type="checkbox"
+          aria-label="Check for updates automatically"
+          className="accent-accent"
+          checked={s?.autoCheck ?? false}
+          disabled={!s}
+          onChange={(e) => run(call('updates:setSettings', { autoCheck: e.target.checked }))}
+        />
+      </ActionRow>
+    </Group>
+  )
+}
+
 /** Local database status, import/export, backups and restore. */
 export function DatabaseScreen() {
   const nav = useNav()
@@ -156,7 +242,7 @@ export function DatabaseScreen() {
       <Toolbar>
         <ToolbarTitle
           title="Database"
-          subtitle="Profile, reminders, local file, import and export, backups"
+          subtitle="Profile, reminders, updates, local file, import and export, backups"
         />
         <Button
           disabled={!!busy || !i}
@@ -200,6 +286,7 @@ export function DatabaseScreen() {
             )}
             <ProfileGroup />
             <RemindersGroup />
+            <UpdatesGroup />
             <Group title="Database">
               <Row label="Status">
                 <span className="inline-flex items-center gap-2">

@@ -45,6 +45,7 @@ import {
   saveTemplateFromProgram,
 } from '../services/templates.ts'
 import { and, eq, isNull } from 'drizzle-orm'
+import { CV_WRITE_OPS } from './cvOps.ts'
 import { checklistItem, contact, dateEvent, letterRequest, outreach } from '../db/schema.ts'
 
 export type WriteOp<S extends z.ZodType = z.ZodType> = {
@@ -161,6 +162,7 @@ const ApplyTemplatesInput = z.strictObject({
 })
 
 export const WRITE_OPS = {
+  ...CV_WRITE_OPS,
   create_program: op({
     description:
       'Create a program. Optionally stack templates (ids or names), set custom field values by key, and add dates — all in one change. Values are unverified unless you pass sourceUrl and verified: true.',

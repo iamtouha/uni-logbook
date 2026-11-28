@@ -5,6 +5,7 @@
 // IANA timezone (see core/dates.ts).
 import { sql } from 'drizzle-orm'
 import {
+  type AnySQLiteColumn,
   check,
   index,
   integer,
@@ -18,12 +19,17 @@ import {
   ACTORS,
   CHANGE_OPS,
   CHECKLIST_STATUSES,
+  CV_LAYOUTS,
+  CV_SECTION_KINDS,
   DATE_EVENT_KINDS,
   DEGREE_LEVELS,
   EXPENSE_STATUSES,
+  EXPORT_JOB_STATUSES,
   FIELD_TYPES,
+  FILE_SOURCES,
   FUNDING_MODELS,
   LETTER_STATUSES,
+  PAPER_SIZES,
   PENDING_STATUSES,
   PROGRAM_TYPES,
   REPLY_STATUSES,
@@ -31,7 +37,7 @@ import {
   TUITION_PERIODS,
 } from '../enums.ts'
 import type { DateEventKind, DegreeLevel } from '../enums.ts'
-import type { ProgramFilter } from '../shared/schemas.ts'
+import type { CvHeader, CvOverlay, ProgramFilter } from '../shared/schemas.ts'
 
 const notDeleted = sql`deleted_at IS NULL`
 
@@ -325,6 +331,158 @@ export const programTemplate = sqliteTable(
   ],
 )
 
+// ── CV ─────────────────────────────────────────────────────────────────────
+
+/**
+ * A CV. A master has no base_id and owns its sections and entries; a variant
+ * (base_id + program_id) owns nothing but an overlay of choices on its master.
+ */
+export const cv = sqliteTable(
+  'cv',
+  {
+    ...base(),
+    name: text('name').notNull(),
+    baseId: text('base_id').references((): AnySQLiteColumn => cv.id),
+    programId: text('program_id').references(() => program.id),
+    layout: text('layout', { enum: CV_LAYOUTS }).notNull().default('classic'),
+    paper: text('paper', { enum: PAPER_SIZES }).notNull().default('a4'),
+    header: text('header', { mode: 'json' })
+      .$type<CvHeader>()
+      .notNull()
+      .default(sql`'{}'`),
+    /** Markdown. */
+    summary: text('summary'),
+    /** Variants only: hidden items, order and text overrides (see shared/cv.ts). */
+    overlay: text('overlay', { mode: 'json' }).$type<CvOverlay>(),
+  },
+  (t) => [
+    uniqueIndex('cv_variant_unique')
+      .on(t.baseId, t.programId)
+      .where(sql`deleted_at IS NULL AND base_id IS NOT NULL`),
+    index('cv_program_idx').on(t.programId),
+  ],
+)
+
+export const cvSection = sqliteTable(
+  'cv_section',
+  {
+    ...base(),
+    cvId: text('cv_id')
+      .notNull()
+      .references(() => cv.id),
+    title: text('title').notNull(),
+    kind: text('kind', { enum: CV_SECTION_KINDS }).notNull().default('entries'),
+    /** Markdown body of a `text` section. */
+    body: text('body'),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [index('cv_section_cv_idx').on(t.cvId)],
+)
+
+export const cvEntry = sqliteTable(
+  'cv_entry',
+  {
+    ...base(),
+    sectionId: text('section_id')
+      .notNull()
+      .references(() => cvSection.id),
+    title: text('title').notNull(),
+    org: text('org'),
+    location: text('location'),
+    /** Free text, e.g. "2024-09" or "Sep 2024". */
+    start: text('start'),
+    /** Free text, e.g. "present". */
+    end: text('end'),
+    url: text('url'),
+    /** Markdown. */
+    description: text('description'),
+    tags: text('tags', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [index('cv_entry_section_idx').on(t.sectionId)],
+)
+
+// ── Files ──────────────────────────────────────────────────────────────────
+
+/**
+ * A stored document. The bytes live in <data dir>/files/<sha[0..2]>/<sha>.<ext>,
+ * shared by rows with the same content and never removed by a soft delete.
+ */
+export const file = sqliteTable(
+  'file',
+  {
+    ...base(),
+    name: text('name').notNull(),
+    originalName: text('original_name').notNull(),
+    /** Lower-case extension without the dot ('' when none). */
+    ext: text('ext').notNull(),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    sha256: text('sha256').notNull(),
+    /** Free text with suggestions, e.g. "Transcript". */
+    kind: text('kind'),
+    note: text('note'),
+    source: text('source', { enum: FILE_SOURCES }).notNull().default('upload'),
+    /** The CV a `cv_export` file was made from. */
+    cvId: text('cv_id').references(() => cv.id),
+  },
+  (t) => [index('file_sha_idx').on(t.sha256), index('file_kind_idx').on(t.kind)],
+)
+
+/** A file attached to a program, optionally to one of its checklist items. */
+export const fileLink = sqliteTable(
+  'file_link',
+  {
+    ...base(),
+    fileId: text('file_id')
+      .notNull()
+      .references(() => file.id),
+    programId: text('program_id')
+      .notNull()
+      .references(() => program.id),
+    checklistItemId: text('checklist_item_id').references(() => checklistItem.id),
+  },
+  (t) => [
+    uniqueIndex('file_link_program_unique')
+      .on(t.fileId, t.programId)
+      .where(sql`deleted_at IS NULL AND checklist_item_id IS NULL`),
+    uniqueIndex('file_link_item_unique')
+      .on(t.fileId, t.checklistItemId)
+      .where(sql`deleted_at IS NULL AND checklist_item_id IS NOT NULL`),
+    index('file_link_program_idx').on(t.programId),
+    index('file_link_item_idx').on(t.checklistItemId),
+  ],
+)
+
+/**
+ * A CV to render to PDF. Queued by the app or an MCP client; the desktop app
+ * (which has a renderer) picks it up, stores the PDF as a file and attaches it.
+ */
+export const cvExportJob = sqliteTable(
+  'cv_export_job',
+  {
+    ...base(),
+    cvId: text('cv_id')
+      .notNull()
+      .references(() => cv.id),
+    /** Attach the PDF to this program (and checklist item) once made. */
+    programId: text('program_id').references(() => program.id),
+    checklistItemId: text('checklist_item_id').references(() => checklistItem.id),
+    status: text('status', { enum: EXPORT_JOB_STATUSES }).notNull().default('queued'),
+    fileId: text('file_id').references(() => file.id),
+    error: text('error'),
+    /** Who asked, so the stored file is attributed to them in change_log. */
+    actor: text('actor', { enum: ACTORS }).notNull(),
+    clientName: text('client_name'),
+    sessionId: text('session_id'),
+    batchId: text('batch_id'),
+  },
+  (t) => [index('cv_export_job_status_idx').on(t.status)],
+)
+
 // ── Dates ──────────────────────────────────────────────────────────────────
 
 export const dateEvent = sqliteTable(
@@ -431,6 +589,8 @@ export const changeLog = sqliteTable(
     before: text('before', { mode: 'json' }).$type<unknown>(),
     after: text('after', { mode: 'json' }).$type<unknown>(),
     undoneAt: text('undone_at'),
+    /** Set when the row this change touched was removed for good (Recently Deleted cleanup). */
+    purgedAt: text('purged_at'),
   },
   (t) => [
     index('change_log_entity_idx').on(t.entity, t.entityId),
@@ -503,4 +663,10 @@ export const TABLE_NAMES = [
   'change_log',
   'saved_view',
   'pending_change',
+  'cv',
+  'cv_section',
+  'cv_entry',
+  'file',
+  'file_link',
+  'cv_export_job',
 ] as const

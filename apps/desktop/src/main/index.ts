@@ -26,19 +26,22 @@ import {
   partTitle,
   reminderSource,
   reminderText,
+  runTrashCleanup,
   setSetting,
   type BackupInfo,
   type Ctx,
   type Digest,
   type DueReminder,
 } from '@uni/core'
-import { DATA_CHANGED_EVENT } from '../shared/channels.ts'
+import { DATA_CHANGED_EVENT, UPDATE_STATUS_EVENT } from '../shared/channels.ts'
 import type { Navigation, ReminderSettings } from '../shared/ipc.ts'
 import { watchExternalChanges } from './externalChanges.ts'
 import { registerIpc, type DbHolder } from './ipc.ts'
 import { mcpConfig } from './mcpConfig.ts'
 import { createLiveCalendar } from './liveCalendar.ts'
+import { createExportRunner } from './pdf.ts'
 import { createReminderScheduler, type FiredStore } from './reminders.ts'
+import { createUpdater, macDeveloperIdSigned, updateMode } from './updater.ts'
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
 const rendererFile = join(__dirname, '../renderer/index.html')
@@ -51,6 +54,8 @@ let holder: DbHolder | null = null
 let mainWindow: BrowserWindow | null = null
 /** Screen a clicked notification wants opened; the renderer collects it on focus. */
 let pendingNavigation: Navigation = null
+/** Database setting: check GitHub Releases for updates (default on). */
+const UPDATES_AUTO_CHECK_SETTING = 'updates_auto_check'
 /** More reminders than this at once become one summary notification. */
 const MAX_SEPARATE_NOTIFICATIONS = 3
 const isMac = process.platform === 'darwin'
@@ -221,6 +226,11 @@ void app.whenReady().then(async () => {
   await ensureStarterTemplate({ tracker, actor: 'import', clientName: 'starter' })
   // Checklist items for document requirements saved before checklists existed.
   await syncDocumentChecklists({ tracker, actor: 'ui' })
+  // Recently Deleted: remove for good what has been there longer than trash_days
+  // (after the launch backup above, which still holds it).
+  await runTrashCleanup({ tracker, actor: 'ui', clientName: 'cleanup' }).catch((err: unknown) =>
+    console.error('[cleanup]', err),
+  )
 
   const db = holder
   const ui = (): Ctx => ({ tracker: db.tracker, actor: 'ui' })
@@ -260,9 +270,20 @@ void app.whenReady().then(async () => {
     }
   })
 
+  // CV PDF exports (from the app or MCP clients) are rendered here, then the
+  // window refreshes like after any other write.
+  const exportRunner = createExportRunner(
+    () => db.tracker,
+    () => {
+      liveCalendar.schedule()
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send(DATA_CHANGED_EVENT)
+    },
+  )
+
   const onDataChanged = () => {
     liveCalendar.schedule()
     void scheduler.tick().catch((err: unknown) => console.error('[reminders]', err))
+    void exportRunner.run()
   }
 
   // Writes by the MCP server: refresh the renderer, the live calendar and
@@ -288,6 +309,38 @@ void app.whenReady().then(async () => {
         .catch((err: unknown) => console.error('[mcp]', err))
     },
   )
+
+  // In-app updates from GitHub Releases (see updater.ts for the per-OS modes).
+  const updater = createUpdater({
+    mode: (isMac && app.isPackaged
+      ? macDeveloperIdSigned(process.execPath)
+      : Promise.resolve(false)
+    ).then((signed) =>
+      updateMode({
+        packaged: app.isPackaged,
+        platform: process.platform,
+        macDeveloperIdSigned: signed,
+      }),
+    ),
+    currentVersion: app.getVersion(),
+    autoCheck: (await getSetting<boolean>(ui(), UPDATES_AUTO_CHECK_SETTING)) !== false,
+    onStatus: (s) => {
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send(UPDATE_STATUS_EVENT, s)
+    },
+    onNewVersion: (version) => {
+      void notificationsEnabled().then((on) => {
+        if (!on || !Notification.isSupported()) return
+        const ready = updater.status().mode === 'install'
+        const n = new Notification({
+          title: ready ? `Uni Logbook ${version} is ready` : `Uni Logbook ${version} is available`,
+          body: ready ? 'Restart Uni Logbook to update.' : 'Open Database to download it.',
+        })
+        n.on('click', () => focusApp({ screen: 'database' }))
+        n.show()
+      })
+    },
+    openExternal: openExternalSafe,
+  })
 
   registerIpc({
     db: holder,
@@ -330,6 +383,17 @@ void app.whenReady().then(async () => {
         }).show()
       },
     },
+    updates: {
+      status: updater.status,
+      check: updater.check,
+      install: updater.install,
+      setAutoCheck: async (on) => {
+        await setSetting(ui(), UPDATES_AUTO_CHECK_SETTING, on)
+        updater.setAutoCheck(on)
+        return updater.status()
+      },
+    },
+    runExports: () => exportRunner.run(),
     takeNavigation: () => {
       const n = pendingNavigation
       pendingNavigation = null
@@ -340,8 +404,10 @@ void app.whenReady().then(async () => {
   await liveCalendar.write().catch((err: unknown) => console.error('[live calendar]', err))
   scheduler.start()
   external.start()
+  void exportRunner.run()
   app.on('will-quit', () => {
     scheduler.stop()
+    updater.stop()
     liveCalendar.stop()
     external.stop()
   })

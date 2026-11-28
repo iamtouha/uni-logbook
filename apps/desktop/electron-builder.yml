@@ -3,6 +3,12 @@
 # electron-builder reads CSC_LINK / CSC_KEY_PASSWORD (macOS), WIN_CSC_LINK /
 # WIN_CSC_KEY_PASSWORD (Windows) and APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD /
 # APPLE_TEAM_ID (notarization) from the environment and skips them when unset.
+#
+# In-app updates (electron-updater, src/main/updater.ts) read the GitHub Releases
+# feed: `publish` writes app-update.yml into the app and latest.yml /
+# latest-mac.yml next to the installers (the release workflow uploads them).
+# macOS installs updates from the .zip, and only into a Developer ID-signed app;
+# unsigned macOS builds just point at the release page.
 appId: app.unilogbook.desktop
 productName: Uni Logbook
 directories:
@@ -24,16 +30,24 @@ npmRebuild: false
 # The UI is English only: keep Chromium's English locale files.
 electronLanguages: [en]
 compression: maximum
-artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+publish:
+  provider: github
+  owner: iamtouha
+  repo: uni-logbook
+# No spaces in file names: GitHub turns them into dots in release asset names,
+# which would break the URLs in latest*.yml.
+artifactName: Uni-Logbook-${version}-${os}-${arch}.${ext}
 mac:
   category: public.app-category.productivity
   icon: build/icon.icns
   target:
     - target: dmg
       arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
   hardenedRuntime: true
 dmg:
-  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+  artifactName: Uni-Logbook-${version}-mac-${arch}.${ext}
 win:
   icon: build/icon.ico
   target:
@@ -43,5 +57,5 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  artifactName: ${productName}-${version}-win-${arch}-setup.${ext}
+  artifactName: Uni-Logbook-${version}-win-${arch}-setup.${ext}
   shortcutName: Uni Logbook

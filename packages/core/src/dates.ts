@@ -19,6 +19,11 @@ export function nowIso(clock: Clock = systemClock): string {
   return clock().toISOString()
 }
 
+/** The instant `days` × 24 h before now, as an ISO-8601 UTC string (Recently Deleted cutoff). */
+export function isoDaysAgo(days: number, clock: Clock = systemClock): string {
+  return new Date(clock().getTime() - days * 86_400_000).toISOString()
+}
+
 /** Local wall-clock stamp for backup file names: YYYYMMDD-HHmm. */
 export function backupStamp(at: Date): string {
   return format(at, 'yyyyMMdd-HHmm')
