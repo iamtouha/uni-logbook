@@ -67,6 +67,8 @@ function readSummary(name: string, r: unknown): string {
       return o.homeCurrency
         ? `Paid ${String(o.paid)} ${String(o.homeCurrency)}, planned ${String(o.planned)} ${String(o.homeCurrency)}`
         : 'No home currency set: totals are by currency'
+    case 'convert_currency':
+      return `${String(o.amount)} ${String(o.from)} = ${String(o.result)} ${String(o.to)}`
     case 'get_digest':
       return `Digest for ${String(o.today)}`
     case 'list_fields':

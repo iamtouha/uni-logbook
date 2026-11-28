@@ -92,6 +92,7 @@ export const CHANNELS = [
   'spending:summary',
   'spending:getSettings',
   'spending:setSettings',
+  'spending:fetchRates',
   'digest:get',
   'checklist:create',
   'checklist:update',

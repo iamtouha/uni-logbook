@@ -5,7 +5,8 @@ import { todayIn, type ExpenseStatus, type ExpenseView } from '@uni/core/shared'
 import { useQuery } from '../lib/api.ts'
 import { Button, Empty, Segmented, Toolbar, ToolbarTitle } from '../ui/controls.tsx'
 import { ExpenseTable, SpendingTotals } from './ExpenseTable.tsx'
-import { ExpenseSheet, SpendingSettingsSheet } from './SpendingSheets.tsx'
+import { ConverterSheet, ExpenseSheet, SpendingSettingsSheet } from './SpendingSheets.tsx'
+import { IconSwap } from '../ui/icons.tsx'
 
 type Filter = 'all' | ExpenseStatus
 
@@ -17,7 +18,10 @@ export function SpendingScreen({ add }: { add?: boolean }) {
   const profile = useQuery('profile:get')
   const [selected, setSelected] = useState<string | null>(null)
   const [sheet, setSheet] = useState<
-    { kind: 'expense'; expense: ExpenseView | null } | { kind: 'settings' } | null
+    | { kind: 'expense'; expense: ExpenseView | null }
+    | { kind: 'settings' }
+    | { kind: 'convert' }
+    | null
   >(add ? { kind: 'expense', expense: null } : null)
   const today = profile.data ? todayIn(profile.data.homeTimezone) : null
   const s = summary.data
@@ -44,6 +48,14 @@ export function SpendingScreen({ add }: { add?: boolean }) {
             { value: 'paid', label: 'Paid' },
           ]}
         />
+        <Button
+          onClick={() => setSheet({ kind: 'convert' })}
+          disabled={!settings.data?.homeCurrency}
+          title={settings.data?.homeCurrency ? undefined : 'Set a home currency first'}
+        >
+          <IconSwap size={13} />
+          Convert…
+        </Button>
         <Button onClick={() => setSheet({ kind: 'settings' })} disabled={!settings.data}>
           Currencies &amp; Budget…
         </Button>
@@ -80,6 +92,13 @@ export function SpendingScreen({ add }: { add?: boolean }) {
       </div>
       {sheet?.kind === 'expense' && today && (
         <ExpenseSheet expense={sheet.expense} today={today} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.kind === 'convert' && settings.data && (
+        <ConverterSheet
+          settings={settings.data}
+          onSettings={() => setSheet({ kind: 'settings' })}
+          onClose={() => setSheet(null)}
+        />
       )}
       {sheet?.kind === 'settings' && settings.data && today && (
         <SpendingSettingsSheet

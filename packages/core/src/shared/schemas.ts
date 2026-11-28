@@ -598,11 +598,13 @@ export const ExpenseFilter = z.strictObject({
 export type ExpenseFilter = z.input<typeof ExpenseFilter>
 export const MarkExpensePaid = z.strictObject({ id: Id, paidOn: IsoDate.optional() })
 
-/** `rate` home-currency units for one unit of `currency`, as typed in by me. */
+/** `rate` home-currency units for one unit of `currency`, typed in by me or fetched on request. */
 export const ExchangeRate = z.strictObject({
   currency: Currency,
   rate: z.number().positive(),
   asOf: IsoDate,
+  /** Where the rate came from; missing on rates saved before rates could be fetched (typed). */
+  source: z.enum(['manual', 'online']).optional(),
 })
 export type ExchangeRate = z.infer<typeof ExchangeRate>
 export const SpendingSettings = z.strictObject({
@@ -621,6 +623,18 @@ export const SpendingSettingsUpdate = z
   .partial()
 export type SpendingSettingsUpdate = z.input<typeof SpendingSettingsUpdate>
 export const SpendingSummaryInput = z.strictObject({ programId: Id.optional() })
+/** Currencies to fetch rates for, against my home currency. */
+export const FetchRatesInput = z.strictObject({
+  homeCurrency: Currency,
+  currencies: z.array(Currency).min(1, 'Add a currency first').max(200),
+})
+export type FetchRatesInput = z.input<typeof FetchRatesInput>
+export const ConvertInput = z.strictObject({
+  amount: Amount,
+  from: Currency,
+  /** Defaults to the home currency. */
+  to: Currency.optional(),
+})
 
 // ── Profile ────────────────────────────────────────────────────────────────
 

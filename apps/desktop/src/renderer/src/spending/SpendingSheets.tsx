@@ -1,18 +1,24 @@
-// Sheets for one expense and for the spending settings (home currency, my
-// exchange rates, budget, categories). Shared by the Spending screen and a
-// program's Spending tab.
+// Sheets for one expense, for the spending settings (home currency, exchange
+// rates fetched on request or typed in, budget, categories) and the currency
+// converter. Shared by the Spending screen and a program's Spending tab.
 import { useState } from 'react'
 import {
+  convertAmount,
   EXPENSE_STATUSES,
+  formatMoney,
+  missingRate,
   type ExchangeRate,
   type ExpenseStatus,
   type ExpenseView,
   type SpendingSettings,
 } from '@uni/core/shared'
-import { errorMessage, mutate, useQuery } from '../lib/api.ts'
+import { call, errorMessage, mutate, useQuery } from '../lib/api.ts'
+import { formatDay } from '../lib/people.tsx'
 import {
+  Badge,
   Button,
   ConfirmSheet,
+  cx,
   ErrorText,
   FormRow,
   IconButton,
@@ -22,7 +28,14 @@ import {
   TextArea,
   TextInput,
 } from '../ui/controls.tsx'
-import { IconPlus, IconTrash } from '../ui/icons.tsx'
+import {
+  IconCheck,
+  IconChevronRight,
+  IconPlus,
+  IconRefresh,
+  IconSwap,
+  IconTrash,
+} from '../ui/icons.tsx'
 
 const STATUS_LABELS: Record<ExpenseStatus, string> = { planned: 'Planned', paid: 'Paid' }
 
@@ -59,6 +72,7 @@ export function ExpenseSheet({
   const value = Number(amount)
   const valid =
     label.trim() && shownCategory && amount.trim() !== '' && value >= 0 && shownCurrency.trim()
+  const preview = settings.data ? homePreview(value, shownCurrency, settings.data) : null
 
   async function save() {
     setError(null)
@@ -132,7 +146,7 @@ export function ExpenseSheet({
               ))}
             </Select>
           </FormRow>
-          <FormRow label="Amount" htmlFor="exp-amount">
+          <FormRow label="Amount" htmlFor="exp-amount" hint={amount.trim() ? preview : null}>
             <span className="flex gap-1.5">
               <TextInput
                 id="exp-amount"
@@ -214,7 +228,36 @@ export function ExpenseSheet({
   )
 }
 
-type RateRow = { key: string; currency: string; rate: string; asOf: string }
+/** "≈ BDT 11,011.5 · 1 USD = 122.35 BDT, online 28 Nov", or why there is no conversion. */
+function homePreview(amount: number, currency: string, s: SpendingSettings) {
+  const home = s.homeCurrency
+  if (!home || !/^[A-Z]{3}$/.test(currency) || currency === home || !(amount >= 0)) return null
+  const c = convertAmount(amount, currency, home, s)
+  if (!c)
+    return (
+      <span className="text-warning">
+        No {currency} rate yet. Set one in Currencies &amp; Budget.
+      </span>
+    )
+  const r = s.rates.find((x) => x.currency === currency)
+  return (
+    <span className="text-ink-2">
+      ≈ <strong className="font-semibold text-ink">{formatMoney(c.result, home)}</strong>{' '}
+      <span className="text-ink-3">
+        · 1 {currency} = {c.rate} {home}, {r?.source === 'online' ? 'online' : 'typed'}{' '}
+        {formatDay(c.asOf, true)}
+      </span>
+    </span>
+  )
+}
+
+type RateRow = {
+  key: string
+  currency: string
+  rate: string
+  asOf: string
+  source?: ExchangeRate['source']
+}
 type CategoryRow = { key: string; original: string | null; name: string }
 
 export function SpendingSettingsSheet({
@@ -237,6 +280,7 @@ export function SpendingSettingsSheet({
       currency: r.currency,
       rate: String(r.rate),
       asOf: r.asOf,
+      source: r.source,
     })),
     ...missingRates.map((c) => ({ key: `new-${c}`, currency: c, rate: '', asOf: today })),
   ])
@@ -245,7 +289,42 @@ export function SpendingSettingsSheet({
   )
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
+  const [fetching, setFetching] = useState(false)
+  const [fetchNote, setFetchNote] = useState<{ ok: boolean; text: string } | null>(null)
   const homeCode = home.trim().toUpperCase()
+  const codes = [
+    ...new Set(
+      rates.map((r) => r.currency.trim().toUpperCase()).filter((c) => /^[A-Z]{3}$/.test(c)),
+    ),
+  ].filter((c) => c !== homeCode)
+
+  /** Fetches the latest rates for the listed currencies into the draft; Save keeps them. */
+  async function updateRates() {
+    setFetchNote(null)
+    setFetching(true)
+    try {
+      const r = await call('spending:fetchRates', { homeCurrency: homeCode, currencies: codes })
+      setRates((rs) =>
+        rs.map((row) => {
+          const hit = r.rates.find((x) => x.currency === row.currency.trim().toUpperCase())
+          return hit ? { ...row, rate: String(hit.rate), asOf: hit.asOf, source: 'online' } : row
+        }),
+      )
+      const n = r.rates.length
+      setFetchNote({
+        ok: n > 0,
+        text:
+          `Updated ${n} ${n === 1 ? 'rate' : 'rates'} from currency-api · as of ${formatDay(r.asOf)}.` +
+          (n ? ' Save to use them.' : '') +
+          (r.missing.length ? ` No rate online for ${r.missing.join(', ')}.` : ''),
+      })
+    } catch (err) {
+      setFetchNote({ ok: false, text: errorMessage(err) })
+    } finally {
+      setFetching(false)
+    }
+  }
 
   async function save() {
     setError(null)
@@ -257,6 +336,7 @@ export function SpendingSettingsSheet({
           currency: r.currency.trim().toUpperCase(),
           rate: Number(r.rate),
           asOf: r.asOf || today,
+          ...(r.source && { source: r.source }),
         }))
       const names = cats.map((c) => c.name.trim()).filter(Boolean)
       await mutate('spending:setSettings', {
@@ -276,14 +356,15 @@ export function SpendingSettingsSheet({
     }
   }
 
+  /** A hand edit makes the rate mine (typed) until the next Update Rates. */
   const setRate = (key: string, patch: Partial<RateRow>) =>
-    setRates((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+    setRates((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch, source: 'manual' } : r)))
 
   return (
     <Sheet
       open
       title="Currencies & Budget"
-      subtitle="Totals convert to your home currency with the rates you enter here. Nothing is fetched online."
+      subtitle="Totals convert to your home currency. Fetch the latest rates, or type your own."
       onClose={onClose}
       width={560}
       footer={
@@ -322,67 +403,148 @@ export function SpendingSettingsSheet({
 
       <div className="mx-1 mb-1.5 flex items-center gap-2">
         <h3 className="m-0 flex-1 text-[13px] font-semibold">Exchange rates</h3>
-        <IconButton
-          label="Add rate"
-          onClick={() =>
-            setRates((rs) => [
-              ...rs,
-              { key: crypto.randomUUID(), currency: '', rate: '', asOf: today },
-            ])
-          }
+        <Button
+          size="sm"
+          onClick={() => void updateRates()}
+          disabled={fetching || !/^[A-Z]{3}$/.test(homeCode) || codes.length === 0}
         >
-          <IconPlus size={14} />
-        </IconButton>
+          <IconRefresh size={12} />
+          {fetching ? 'Updating…' : 'Update Rates'}
+        </Button>
       </div>
-      <div className="mb-3 rounded-lg border border-line">
-        {rates.length === 0 && (
+      <div className="mb-1.5 rounded-lg border border-line">
+        {codes.length === 0 && (
           <p className="m-0 px-3.5 py-2.5 text-xs text-ink-3">
             No rates yet. Amounts in other currencies are totalled per currency.
           </p>
         )}
-        {rates.map((r) => (
-          <div
-            key={r.key}
-            className="flex items-center gap-1.5 border-b border-line-soft px-3.5 py-1.5 text-xs last:border-b-0"
-          >
-            <span className="text-ink-2">1</span>
-            <TextInput
-              aria-label="Currency"
-              placeholder="EUR"
-              maxLength={3}
-              className="w-16 uppercase"
-              value={r.currency}
-              onChange={(e) => setRate(r.key, { currency: e.target.value.toUpperCase() })}
-            />
-            <span className="text-ink-2">=</span>
-            <TextInput
-              aria-label={`Rate for ${r.currency || 'currency'}`}
-              type="number"
-              min={0}
-              step="any"
-              className="w-28"
-              value={r.rate}
-              onChange={(e) => setRate(r.key, { rate: e.target.value })}
-            />
-            <span className="w-10 text-ink-2">{homeCode || '—'}</span>
-            <span className="text-ink-3">as of</span>
-            <TextInput
-              aria-label="Rate date"
-              type="date"
-              className="w-36"
-              value={r.asOf}
-              onChange={(e) => setRate(r.key, { asOf: e.target.value })}
-            />
-            <span className="flex-1" />
-            <IconButton
-              label="Remove rate"
-              onClick={() => setRates((rs) => rs.filter((x) => x.key !== r.key))}
+        {codes.map((code) => {
+          const r = rates.find((x) => x.currency.trim().toUpperCase() === code)!
+          const has = r.rate.trim() !== '' && Number(r.rate) > 0
+          return (
+            <div
+              key={code}
+              className={cx(
+                'grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-line-soft px-3.5 py-1.5 text-xs last:border-b-0',
+                !has && 'bg-warning-soft',
+              )}
             >
-              <IconTrash size={13} />
-            </IconButton>
-          </div>
-        ))}
+              <span className="font-semibold">{code}</span>
+              <span className={has ? 'tabular-nums' : 'text-warning'}>
+                {has ? `1 ${code} = ${r.rate} ${homeCode || '—'}` : 'No rate yet'}
+              </span>
+              {!has ? (
+                <Badge tone="orange">Missing</Badge>
+              ) : r.source === 'online' ? (
+                <Badge tone="blue">Online · {formatDay(r.asOf, true)}</Badge>
+              ) : (
+                <Badge tone="gray">Typed · {formatDay(r.asOf, true)}</Badge>
+              )}
+            </div>
+          )
+        })}
+        {fetchNote && (
+          <p
+            role="status"
+            className={cx(
+              'm-0 flex items-center gap-1.5 border-t border-line-soft px-3.5 py-1.5 text-xs',
+              fetchNote.ok ? 'text-success' : 'text-warning',
+            )}
+          >
+            {fetchNote.ok && <IconCheck size={11} />}
+            {fetchNote.text}
+          </p>
+        )}
       </div>
+      <p className="mx-1 mt-0 mb-1.5 text-xs text-ink-3">
+        Update Rates asks currency-api (via jsDelivr) for the latest daily rates of these
+        currencies. Only your home currency code is sent, and only when you click.
+      </p>
+      <button
+        type="button"
+        aria-expanded={manualOpen}
+        aria-controls="manual-rates"
+        onClick={() => setManualOpen((o) => !o)}
+        className="mx-0.5 mb-1.5 inline-flex h-6 items-center gap-1 rounded-md px-1 text-xs font-medium text-ink hover:bg-fill"
+      >
+        <IconChevronRight
+          size={11}
+          className={cx('transition-transform', manualOpen && 'rotate-90')}
+        />
+        Edit rates manually
+      </button>
+      {manualOpen && (
+        <div id="manual-rates">
+          <div className="mb-1.5 rounded-lg border border-line">
+            {rates.map((r) => (
+              <div
+                key={r.key}
+                className="flex items-center gap-1.5 border-b border-line-soft px-3.5 py-1.5 text-xs"
+              >
+                <span className="text-ink-2">1</span>
+                <TextInput
+                  aria-label="Currency"
+                  placeholder="EUR"
+                  maxLength={3}
+                  className="w-16 uppercase"
+                  value={r.currency}
+                  onChange={(e) => setRate(r.key, { currency: e.target.value.toUpperCase() })}
+                />
+                <span className="text-ink-2">=</span>
+                <TextInput
+                  aria-label={`Rate for ${r.currency || 'currency'}`}
+                  type="number"
+                  min={0}
+                  step="any"
+                  className="w-28"
+                  value={r.rate}
+                  onChange={(e) => setRate(r.key, { rate: e.target.value })}
+                />
+                <span className="w-10 text-ink-2">{homeCode || '—'}</span>
+                <span className="text-ink-3">as of</span>
+                <TextInput
+                  aria-label="Rate date"
+                  type="date"
+                  className="w-36"
+                  value={r.asOf}
+                  onChange={(e) => setRate(r.key, { asOf: e.target.value })}
+                />
+                <span className="flex-1" />
+                <IconButton
+                  label="Remove rate"
+                  onClick={() => setRates((rs) => rs.filter((x) => x.key !== r.key))}
+                >
+                  <IconTrash size={13} />
+                </IconButton>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() =>
+                setRates((rs) => [
+                  ...rs,
+                  {
+                    key: crypto.randomUUID(),
+                    currency: '',
+                    rate: '',
+                    asOf: today,
+                    source: 'manual',
+                  },
+                ])
+              }
+              className="flex h-[30px] w-full items-center gap-1.5 rounded-b-lg px-3.5 text-xs text-accent hover:bg-fill"
+            >
+              <IconPlus size={12} />
+              Add Rate
+            </button>
+          </div>
+          <p className="mx-1 mt-0 mb-3 text-xs text-ink-3">
+            A rate you type stays yours until the next Update Rates. Currencies in use with no rate
+            are listed empty; until filled, their amounts are totalled on their own.
+          </p>
+        </div>
+      )}
+      {!manualOpen && <div className="mb-3" />}
 
       <div className="mx-1 mb-1.5 flex items-center gap-2">
         <h3 className="m-0 flex-1 text-[13px] font-semibold">Categories</h3>
@@ -423,6 +585,126 @@ export function SpendingSettingsSheet({
       <p className="mx-1 mt-1 mb-2 text-xs text-ink-3">
         Renaming a category renames it on your expenses. Removing one keeps it on existing expenses.
       </p>
+    </Sheet>
+  )
+}
+
+/** Converts any amount with the saved rates; two foreign currencies go through the home one. */
+export function ConverterSheet({
+  settings,
+  onSettings,
+  onClose,
+}: {
+  settings: SpendingSettings
+  onSettings: () => void
+  onClose: () => void
+}) {
+  const home = settings.homeCurrency ?? ''
+  const codes = [...new Set([home, ...settings.rates.map((r) => r.currency)])]
+    .filter(Boolean)
+    .sort()
+  const [amount, setAmount] = useState('100')
+  const [from, setFrom] = useState(settings.rates[0]?.currency ?? home)
+  const [to, setTo] = useState(home)
+  const value = Number(amount)
+  const c = convertAmount(value, from, to, settings)
+  const missing = c ? null : missingRate(from, to, settings)
+
+  let result: string
+  let detail: string
+  if (amount.trim() === '' || !(value >= 0)) {
+    result = '—'
+    detail = 'Type an amount.'
+  } else if (!c) {
+    result = `No ${missing ?? from} rate`
+    detail = 'Add one in Currencies & Budget, or click Update Rates there.'
+  } else {
+    result = formatMoney(c.result, to)
+    const via =
+      from !== home && to !== home
+        ? `via ${home}: 1 ${from} = ${settings.rates.find((r) => r.currency === from)?.rate} ${home}, 1 ${to} = ${settings.rates.find((r) => r.currency === to)?.rate} ${home}`
+        : `1 ${from} = ${Number(c.rate.toPrecision(6))} ${to}`
+    detail = c.asOf ? `${via} · as of ${formatDay(c.asOf, true)}` : via
+  }
+
+  const picker = (id: string, label: string, v: string, set: (c: string) => void) => (
+    <Select
+      id={id}
+      aria-label={label}
+      className="w-20 shrink-0"
+      value={v}
+      onChange={(e) => set(e.target.value)}
+    >
+      {codes.map((code) => (
+        <option key={code} value={code}>
+          {code}
+        </option>
+      ))}
+    </Select>
+  )
+
+  return (
+    <Sheet
+      open
+      title="Convert Currency"
+      subtitle={`Uses your saved rates. Two foreign currencies convert through ${home || 'your home currency'}.`}
+      onClose={onClose}
+      width={480}
+      footer={
+        <>
+          <Button size="sm" variant="plain" onClick={onSettings}>
+            Currencies &amp; Budget…
+          </Button>
+          <span className="flex-1" />
+          <Button variant="primary" onClick={onClose}>
+            Done
+          </Button>
+        </>
+      }
+    >
+      <div className="mb-2.5 rounded-lg border border-line">
+        <FormRow label="Amount" htmlFor="cv-amount">
+          <TextInput
+            id="cv-amount"
+            type="number"
+            min={0}
+            step="any"
+            className="w-32"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            autoFocus
+          />
+        </FormRow>
+        <FormRow label="From" htmlFor="cv-from">
+          <span className="flex items-center gap-1.5">
+            {picker('cv-from', 'From currency', from, setFrom)}
+            <IconButton
+              label="Swap currencies"
+              onClick={() => {
+                setFrom(to)
+                setTo(from)
+              }}
+            >
+              <IconSwap size={13} />
+            </IconButton>
+            <label htmlFor="cv-to" className="text-ink-2">
+              To
+            </label>
+            {picker('cv-to', 'To currency', to, setTo)}
+          </span>
+        </FormRow>
+      </div>
+      <div role="status" className="mb-1 flex flex-col gap-0.5 rounded-lg bg-surface-3 px-3.5 py-3">
+        <span
+          className={cx(
+            'text-[20px] font-semibold tabular-nums',
+            !c && amount.trim() && 'text-warning',
+          )}
+        >
+          {result}
+        </span>
+        <span className="text-xs text-ink-3">{detail}</span>
+      </div>
     </Sheet>
   )
 }
