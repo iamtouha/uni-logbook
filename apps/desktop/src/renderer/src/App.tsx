@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { CalendarScreen } from './calendar/CalendarScreen.tsx'
+import { CommandPalette, shortcutLabel } from './CommandPalette.tsx'
 import { DashboardScreen } from './dashboard/DashboardScreen.tsx'
 import { DatabaseScreen } from './DatabaseScreen.tsx'
 import { call, useQuery } from './lib/api.ts'
@@ -10,7 +11,7 @@ import { McpScreen } from './mcp/McpScreen.tsx'
 import { OutreachScreen } from './outreach/OutreachScreen.tsx'
 import { ProgramScreen } from './program/ProgramScreen.tsx'
 import { ProgramsScreen } from './programs/ProgramsScreen.tsx'
-import { cx } from './ui/controls.tsx'
+import { cx, IconButton } from './ui/controls.tsx'
 import {
   IconCalendar,
   IconDatabase,
@@ -20,16 +21,19 @@ import {
   IconPeople,
   IconPlug,
   IconPrograms,
+  IconSearch,
   IconView,
 } from './ui/icons.tsx'
 
 export function App() {
+  const [paletteOpen, setPaletteOpen] = useState(false)
   return (
     <NavProvider>
       <div className="flex h-full min-w-[960px] overflow-hidden">
-        <Sidebar />
+        <Sidebar onSearch={() => setPaletteOpen(true)} />
         <Screen />
         <NotificationNavigation />
+        <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       </div>
     </NavProvider>
   )
@@ -96,7 +100,7 @@ function NavItem({
       onClick={() => go(to)}
       className={cx(
         'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left',
-        active ? 'bg-accent font-medium text-white' : 'text-ink hover:bg-black/[.05]',
+        active ? 'bg-accent font-medium text-white' : 'text-ink hover:bg-fill',
       )}
     >
       <span className={active ? 'text-white' : 'text-accent'}>{icon}</span>
@@ -108,7 +112,7 @@ function NavItem({
   )
 }
 
-function Sidebar() {
+function Sidebar({ onSearch }: { onSearch: () => void }) {
   const { route } = useNav()
   const views = useQuery('views:list')
   const programs = useQuery('programs:list', {})
@@ -119,9 +123,13 @@ function Sidebar() {
   return (
     <nav
       aria-label="Main"
-      className="flex w-[220px] shrink-0 flex-col border-r border-[#d4d4d9] bg-sidebar"
+      className="flex w-[220px] shrink-0 flex-col border-r border-line-strong bg-sidebar"
     >
-      <div className="drag h-[52px] shrink-0" />
+      <div className="drag flex h-[52px] shrink-0 items-center justify-end px-2.5">
+        <IconButton label={`Search (${shortcutLabel('K')})`} onClick={onSearch}>
+          <IconSearch />
+        </IconButton>
+      </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto px-2.5 pb-2.5">
         <div className="flex flex-col gap-px">
           <span className="px-2 pb-1 text-[11px] font-semibold text-ink-3">Tracker</span>

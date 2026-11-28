@@ -34,7 +34,7 @@ export function History({ programId }: { programId: string }) {
           {q.data.map((c) => (
             <li
               key={c.id}
-              className="flex items-center gap-2 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0"
+              className="flex items-center gap-2 border-b border-line-soft px-3.5 py-2 last:border-b-0"
             >
               <ActorBadge c={c} />
               <span className={c.undoneAt ? 'flex-1 text-ink-3 line-through' : 'flex-1'}>

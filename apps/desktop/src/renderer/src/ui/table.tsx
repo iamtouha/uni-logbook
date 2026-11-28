@@ -44,8 +44,8 @@ export function ListTable<T extends { id: string }>({
               key={c.id}
               scope="col"
               className={cx(
-                'sticky top-0 z-[1] h-6 truncate border-b border-[#dcdce0] bg-[#f7f7f8] text-left text-[11px] font-semibold text-ink-2',
-                i === 0 ? 'pr-2.5 pl-4' : 'border-l border-l-[#e5e5ea] px-2.5',
+                'sticky top-0 z-[1] h-6 truncate border-b border-line bg-surface-2 text-left text-[11px] font-semibold text-ink-2',
+                i === 0 ? 'pr-2.5 pl-4' : 'border-l border-l-line px-2.5',
               )}
             >
               {c.label}
@@ -66,7 +66,7 @@ export function ListTable<T extends { id: string }>({
                 'h-7 cursor-default',
                 selected
                   ? 'bg-accent text-white [&_.is-alert]:text-white [&_.text-ink-2]:text-white/85 [&_.text-ink-3]:text-white/75'
-                  : cx('hover:bg-[#e8eefc]', n % 2 === 1 && 'bg-[#f7f7f9]'),
+                  : cx('hover:bg-accent-tint', n % 2 === 1 && 'bg-surface-2'),
               )}
             >
               {columns.map((c, i) => (

@@ -20,7 +20,7 @@ type Filter = 'all' | 'overdue' | ReplyStatus
 export function FollowUpCell({ o }: { o: OutreachView }) {
   if (o.replyStatus !== 'waiting' || !o.followUpDue) return <span className="text-ink-3">—</span>
   return (
-    <span className={cx(o.overdue && 'is-alert font-semibold text-[#c0261c]')}>
+    <span className={cx(o.overdue && 'is-alert font-semibold text-danger')}>
       {formatDay(o.followUpDue, true)}
       <span className={cx('ml-1', !o.overdue && 'text-ink-3')}>
         {o.overdue
@@ -80,7 +80,7 @@ export function OutreachScreen({ outreachId }: { outreachId?: string }) {
   ]
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-white">
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <ToolbarTitle
           title="Outreach"
@@ -94,7 +94,7 @@ export function OutreachScreen({ outreachId }: { outreachId?: string }) {
           Log Email…
         </Button>
       </Toolbar>
-      <div className="flex h-10 shrink-0 items-center gap-3 border-b border-[#e5e5ea] px-4">
+      <div className="flex h-10 shrink-0 items-center gap-3 border-b border-line px-4">
         <Segmented
           label="Reply status"
           size="sm"
@@ -180,7 +180,7 @@ function Inspector({
   const nav = useNav()
   if (!o) {
     return (
-      <aside className="flex w-[280px] shrink-0 items-center justify-center border-l border-[#e5e5ea] bg-[#fafafb] p-6 text-center text-xs text-ink-3">
+      <aside className="flex w-[280px] shrink-0 items-center justify-center border-l border-line bg-surface-2 p-6 text-center text-xs text-ink-3">
         Select an email to see its details.
       </aside>
     )
@@ -189,7 +189,7 @@ function Inspector({
   return (
     <aside
       aria-label="Email details"
-      className="flex w-[280px] shrink-0 flex-col gap-3.5 overflow-auto border-l border-[#e5e5ea] bg-[#fafafb] p-4"
+      className="flex w-[280px] shrink-0 flex-col gap-3.5 overflow-auto border-l border-line bg-surface-2 p-4"
     >
       <div className="flex flex-col gap-0.5">
         <span className="text-[15px] font-semibold">{o.contact.name}</span>

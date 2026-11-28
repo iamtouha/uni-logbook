@@ -26,11 +26,11 @@ export function Button({ variant = 'push', size = 'md', className, ...rest }: Bu
         'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md whitespace-nowrap disabled:opacity-45',
         size === 'md' ? 'h-[26px] px-2.5 text-[13px]' : 'h-[22px] px-2 text-xs',
         variant === 'push' &&
-          'border border-[#c9c9ce] bg-white text-ink shadow-[0_.5px_1px_rgba(0,0,0,.06)] active:bg-[#f0f0f2]',
+          'border border-line-strong bg-surface text-ink shadow-[0_.5px_1px_rgba(0,0,0,.06)] active:bg-track',
         variant === 'primary' &&
           'border border-[#2a52c0] bg-accent font-medium text-white active:bg-[#2a52c0]',
         variant === 'danger' &&
-          'border border-[#c9c9ce] bg-white text-[#c0261c] shadow-[0_.5px_1px_rgba(0,0,0,.06)]',
+          'border border-line-strong bg-surface text-danger shadow-[0_.5px_1px_rgba(0,0,0,.06)]',
         variant === 'plain' && 'text-accent hover:underline',
         className,
       )}
@@ -50,7 +50,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cx(
-        'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-black/5 active:bg-black/10 disabled:opacity-40',
+        'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-fill active:bg-fill-strong disabled:opacity-40',
         className,
       )}
       {...rest}
@@ -72,11 +72,7 @@ export function Segmented<T extends string>({
   size?: 'sm' | 'md'
 }) {
   return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="inline-flex rounded-[7px] bg-[#e6e6e9] p-0.5"
-    >
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-[7px] bg-track p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -88,7 +84,7 @@ export function Segmented<T extends string>({
           className={cx(
             'rounded-[5px] px-2.5 whitespace-nowrap disabled:opacity-40',
             size === 'md' ? 'h-[22px] text-xs' : 'h-[18px] text-[11px]',
-            o.value === value && 'bg-white font-medium shadow-[0_1px_2px_rgba(0,0,0,.12)]',
+            o.value === value && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.12)]',
           )}
         >
           {o.label}
@@ -99,7 +95,7 @@ export function Segmented<T extends string>({
 }
 
 const inputClass =
-  'h-[24px] min-w-0 rounded-[5px] border border-[#c9c9ce] bg-white px-1.5 text-[13px] text-ink outline-none focus:border-accent focus:ring-3 focus:ring-accent/25 disabled:bg-[#f5f5f7] disabled:text-ink-3 selectable'
+  'h-[24px] min-w-0 rounded-[5px] border border-line-strong bg-surface px-1.5 text-[13px] text-ink outline-none focus:border-accent focus:ring-3 focus:ring-accent/25 disabled:bg-surface-2 disabled:text-ink-3 selectable'
 
 export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cx(inputClass, className)} {...rest} />
@@ -147,7 +143,7 @@ export function FormRow({
   htmlFor?: string
 }) {
   return (
-    <div className="flex items-start gap-3 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0">
+    <div className="flex items-start gap-3 border-b border-line-soft px-3.5 py-2 last:border-b-0">
       <label htmlFor={htmlFor} className="w-40 shrink-0 pt-[3px] text-ink-2">
         {label}
       </label>
@@ -178,7 +174,7 @@ export function Group({
           {actions}
         </div>
       )}
-      <div className="rounded-lg border border-[#e0e0e4] bg-white">{children}</div>
+      <div className="rounded-lg border border-line bg-surface">{children}</div>
     </section>
   )
 }
@@ -187,7 +183,7 @@ export function Tag({ children, title }: { children: ReactNode; title?: string }
   return (
     <span
       title={title}
-      className="inline-flex h-[18px] items-center rounded bg-[#e8edfb] px-1.5 font-mono text-[11px] whitespace-nowrap text-[#1f3f99]"
+      className="inline-flex h-[18px] items-center rounded bg-accent-tint px-1.5 font-mono text-[11px] whitespace-nowrap text-accent-ink"
     >
       {children}
     </span>
@@ -202,12 +198,12 @@ export function Badge({
   children: ReactNode
 }) {
   const tones = {
-    green: 'bg-[#e3f3e8] text-[#1a6b3c]',
-    amber: 'border border-dashed border-[#c98a2b] bg-[#fff4e0] text-[#8a4b00]',
-    gray: 'bg-[#ededf0] text-ink-2',
-    blue: 'bg-[#e3eafb] text-[#1f3f99]',
-    red: 'bg-[#fdeaea] text-[#a1201a]',
-    orange: 'bg-[#ffebd6] text-[#8f4300]',
+    green: 'bg-success-soft text-success',
+    amber: 'border border-dashed border-[#c98a2b] bg-warning-soft text-warning',
+    gray: 'bg-sidebar text-ink-2',
+    blue: 'bg-accent-tint text-accent-ink',
+    red: 'bg-danger-soft text-danger-ink',
+    orange: 'bg-warning-soft text-warning',
   }
   return (
     <span
@@ -224,7 +220,7 @@ export function Badge({
 export function ErrorText({ children }: { children: ReactNode }) {
   if (!children) return null
   return (
-    <p role="alert" className="m-0 text-xs text-[#c0261c]">
+    <p role="alert" className="m-0 text-xs text-danger">
       {children}
     </p>
   )
@@ -242,7 +238,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 /** Window toolbar under the hidden-inset title bar; empty space drags the window. */
 export function Toolbar({ children }: { children: ReactNode }) {
   return (
-    <header className="drag flex h-[52px] shrink-0 items-center gap-1.5 border-b border-[#dcdce0] bg-toolbar pr-3 pl-4">
+    <header className="toolbar drag flex h-[52px] shrink-0 items-center gap-1.5 border-b border-line bg-toolbar pr-3 pl-4">
       {children}
     </header>
   )
@@ -293,7 +289,7 @@ export function Sheet({
         onClose()
       }}
       style={{ width }}
-      className="sheet m-0 mx-auto mt-[52px] flex max-h-[calc(100vh-80px)] flex-col rounded-b-xl border border-t-0 border-[#c9c9ce] bg-white p-0 text-ink shadow-[0_18px_48px_rgba(0,0,0,.22),0_2px_8px_rgba(0,0,0,.08)]"
+      className="sheet m-0 mx-auto mt-[52px] flex max-h-[calc(100vh-80px)] flex-col rounded-b-xl border border-t-0 border-line-strong bg-surface p-0 text-ink shadow-[0_18px_48px_rgba(0,0,0,.22),0_2px_8px_rgba(0,0,0,.08)]"
     >
       <div className="flex flex-col gap-0.5 px-5 pt-4 pb-3">
         <h2 id={titleId} className="m-0 text-[15px] font-semibold">

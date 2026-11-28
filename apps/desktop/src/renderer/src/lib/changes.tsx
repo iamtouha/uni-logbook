@@ -25,7 +25,7 @@ export function ChangeRows({ changes }: { changes: ChangeView[] }) {
       {changes.map((c) => (
         <li
           key={c.id}
-          className="flex items-center gap-2 border-b border-[#efeff2] px-3.5 py-1.5 text-xs last:border-b-0"
+          className="flex items-center gap-2 border-b border-line-soft px-3.5 py-1.5 text-xs last:border-b-0"
         >
           <span className={c.undoneAt ? 'flex-1 text-ink-3 line-through' : 'flex-1'}>
             {c.description}

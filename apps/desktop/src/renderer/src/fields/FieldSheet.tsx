@@ -149,7 +149,7 @@ export function FieldSheet({
       }
     >
       <div className="flex flex-col gap-4 pb-1">
-        <div className="rounded-lg border border-[#e0e0e4]">
+        <div className="rounded-lg border border-line">
           <FormRow label="Label" htmlFor="f-label">
             <TextInput
               id="f-label"
@@ -227,11 +227,11 @@ export function FieldSheet({
         {hasOptions && (
           <div className="flex flex-col gap-1.5">
             <span className="mx-1 text-[13px] font-semibold">Options</span>
-            <div className="rounded-lg border border-[#e0e0e4]">
+            <div className="rounded-lg border border-line">
               {options.map((o, i) => (
                 <div
                   key={i}
-                  className="flex items-center gap-2 border-b border-[#efeff2] px-3.5 py-1.5 last:border-b-0"
+                  className="flex items-center gap-2 border-b border-line-soft px-3.5 py-1.5 last:border-b-0"
                 >
                   <TextInput
                     aria-label="Option label"
@@ -276,7 +276,7 @@ export function FieldSheet({
           </div>
         )}
 
-        <div className="rounded-lg border border-[#e0e0e4]">
+        <div className="rounded-lg border border-line">
           <FormRow label="Shown">
             <Checkbox
               label="As a column in the Programs table"

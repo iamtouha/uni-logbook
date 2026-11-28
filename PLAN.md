@@ -37,7 +37,7 @@ It replaces `Application_Tracker_2027.xlsx`. This file is meant to be read by Cl
 | Dates | `date-fns` + `date-fns-tz` | |
 | Import/export | `exceljs` (xlsx with hyperlinks), `papaparse` (CSV), `ics` | |
 | MCP | `@modelcontextprotocol/sdk` (TypeScript), stdio transport | |
-| Packaging | `electron-builder` → macOS `.dmg` | No native modules to rebuild |
+| Packaging | `electron-builder` → macOS `.dmg` (arm64 + x64) and Windows NSIS installer | No native modules to rebuild |
 | Tests | Vitest (core + MCP), Playwright for Electron (a few end-to-end flows) | |
 
 ### Repo layout (npm workspaces)
@@ -51,7 +51,7 @@ fixtures/           # Application_Tracker_2027.synthetic.xlsx (committed, fictio
 **Rule:** all business logic lives in `packages/core`. The Electron main process and the MCP server are thin layers on top of it, so the UI and LLMs always follow the same rules.
 
 ### Where the data lives
-- DB: `~/Library/Application Support/Uni Tracker/tracker.db` (Electron `app.getPath('userData')`). The app and the MCP server both honour the `TRACKER_DB` env var, falling back to that same path.
+- DB: `~/Library/Application Support/Uni Tracker/tracker.db` on macOS, `%APPDATA%\Uni Tracker\tracker.db` on Windows (Electron `app.getPath('userData')`; `core/paths.ts`). The app and the MCP server both honour the `TRACKER_DB` env var, falling back to that same path.
 - Backups: `…/Uni Tracker/backups/tracker-YYYYMMDD-HHmm.db`, written automatically on launch (keep the last 20) and on demand.
 
 ### SQLite driver (decided)
@@ -275,7 +275,7 @@ There is no delete tool in v1. Deleting stays in the UI only.
   }
 }
 ```
-This works for Claude Desktop (`claude_desktop_config.json`), and for Claude Code via `claude mcp add` or `.mcp.json`. It needs Node 24 on the machine. After packaging, the server can also run through the app's own binary (`ELECTRON_RUN_AS_NODE=1 "/Applications/Uni Tracker.app/Contents/MacOS/Uni Tracker" mcp.js`) for machines without Node.
+This works for Claude Desktop (`claude_desktop_config.json`), and for Claude Code via `claude mcp add` or `.mcp.json`. It needs Node 24 on the machine. The installed app also runs the server through its own binary, for machines without Node: `command` is the app executable (`/Applications/Uni Tracker.app/Contents/MacOS/Uni Tracker`, or `Uni Tracker.exe` on Windows), `args` is the bundled `Resources/mcp/uni-tracker-mcp.mjs`, and `env` adds `ELECTRON_RUN_AS_NODE=1`. The MCP screen shows both, with paths and shell quoting for the current OS.
 
 ---
 
@@ -357,10 +357,24 @@ Each phase is one or two Claude Code sessions. At the end of each phase: run the
   - "add Prof. X at Y as a contact and log that I emailed him today" lands in the app, and I can undo it.
 - *Status (28 Nov 2026):* built; the Claude Desktop check is still to do by hand. Core: `mcp/reads.ts` and `mcp/writes.ts` (24 tools: the read and write tools above plus `get_change_status`; inputs are camelCase core fields), `mcp/gate.ts` (write modes; every request is a `pending_change` row whose id is the `change_log.batch_id` of the rows it wrote), `services/history.ts` (undo puts each row back to its `before`, newest first, and refuses if the row changed again later; undo is itself logged). `write()` is re-entrant, so composite tools commit as one. Chained writes in `ask` mode create inline: `log_outreach` takes `contact`, `add_letter_request` takes `recommender`, `create_program` takes `templates`, `fieldValues` and `dates`. LLM values are stored unverified unless `verified: true` comes with a `sourceUrl`. Server: `apps/mcp` (bundled by esbuild to `dist/index.js`; `npm run mcp:build`, `npm run mcp:inspect`). App: MCP screen (write access, approvals, activity by session with undo, config snippets), History tab on programs, `PRAGMA data_version` polled every 2 s, and a notification when a change waits for approval. Each UI IPC call is one undo batch.
 
-**Phase 6 — Packaging and polish**
+**Phase 6 — Packaging, polish and Windows**
 - `electron-builder` `.dmg`; optional `ELECTRON_RUN_AS_NODE` MCP config; launch at login.
 - Dark mode, keyboard shortcuts (⌘K command palette: search programs, add event), empty states.
+- Windows: DB in `%APPDATA%\Uni Tracker`; `titleBarOverlay` window chrome (toolbar drags, caption buttons don't cover content), Ctrl instead of ⌘; `setAppUserModelId` for notifications; Windows-quoted MCP config and `claude mcp add` command; committed `.ico`; LF line endings everywhere (`.gitattributes`, Prettier `endOfLine`); NSIS installer target.
+- GitHub Actions: CI (macOS + Windows: test, lint, MCP build, desktop build) and a release workflow on `v*` tags.
 - *Done when:* the installed app works after a reboot with reminders on, and the MCP still works against the installed app's database.
+- *Status (29 Nov 2026):* built. `npm run package` builds the MCP server and the app, then runs electron-builder (`apps/desktop/electron-builder.yml`) for the current OS: `Uni Tracker-<version>-mac-arm64.dmg` / `-mac-x64.dmg`, or `Uni Tracker-<version>-win-x64-setup.exe`, in `apps/desktop/release`. The bundled MCP server ships as `Resources/mcp/uni-tracker-mcp.mjs`; the MCP screen offers two configs, "This App" (the app binary with `ELECTRON_RUN_AS_NODE=1`, no Node needed; default in the installed app) and "Node 24". Checked locally: the packaged macOS app (`release/mac-arm64`, not installed from the dmg) starts, reads the existing database, and its "This App" snippet starts the server with no Node on `PATH` and answers the read tools. Not yet checked by hand: a reboot with reminders on. Windows is checked only by CI and the release build. Dark mode follows the system appearance (colour tokens in `index.css`). Launch at login is the Database screen's toggle (`app.setLoginItemSettings`, macOS and Windows). On Windows, closing the last window quits the app, so reminders arrive only while it runs.
+
+### Releases and signing
+Push a `v*` tag (e.g. `git tag v0.2.0 && git push origin v0.2.0`): `.github/workflows/release.yml` builds the dmg files on macOS and the installer on Windows and attaches them to a GitHub Release. Builds are unsigned unless these repository secrets are set:
+
+| Secret | Used for |
+|---|---|
+| `CSC_LINK`, `CSC_KEY_PASSWORD` | macOS Developer ID Application certificate (.p12, base64 or URL) and its password |
+| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Notarization (all three needed) |
+| `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | Windows code-signing certificate (.pfx) and its password |
+
+Unsigned macOS builds are blocked by Gatekeeper after download ("damaged" / "unidentified developer"): right-click → Open, or `xattr -dr com.apple.quarantine "/Applications/Uni Tracker.app"`. Unsigned Windows installers show a SmartScreen warning ("More info" → "Run anyway").
 
 ---
 

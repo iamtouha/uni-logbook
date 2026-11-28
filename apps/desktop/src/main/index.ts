@@ -1,6 +1,15 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, Notification, session, shell, type IpcMainInvokeEvent } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  nativeTheme,
+  Notification,
+  session,
+  shell,
+  type BrowserWindowConstructorOptions,
+  type IpcMainInvokeEvent,
+} from 'electron'
 import {
   backupsDirFor,
   countdownText,
@@ -23,6 +32,7 @@ import { DATA_CHANGED_EVENT } from '../shared/channels.ts'
 import type { Navigation, ReminderSettings } from '../shared/ipc.ts'
 import { watchExternalChanges } from './externalChanges.ts'
 import { registerIpc, type DbHolder } from './ipc.ts'
+import { mcpConfig } from './mcpConfig.ts'
 import { createLiveCalendar } from './liveCalendar.ts'
 import { createReminderScheduler, type FiredStore } from './reminders.ts'
 
@@ -39,6 +49,18 @@ let mainWindow: BrowserWindow | null = null
 let pendingNavigation: Navigation = null
 /** More reminders than this at once become one summary notification. */
 const MAX_SEPARATE_NOTIFICATIONS = 3
+const isMac = process.platform === 'darwin'
+/** Toolbar height (renderer `Toolbar`): the title bar area that drags the window. */
+const TOOLBAR_HEIGHT = 52
+/** Matches --color-surface / --color-toolbar in index.css for each appearance. */
+const windowColors = () =>
+  nativeTheme.shouldUseDarkColors
+    ? { background: '#1e1e20', toolbar: '#29292c', symbols: '#f2f2f7' }
+    : { background: '#ffffff', toolbar: '#f7f7f8', symbols: '#1d1d1f' }
+
+// Windows: notifications show the app's name and icon only with an AppUserModelId
+// matching the installer's (electron-builder appId).
+if (process.platform === 'win32') app.setAppUserModelId('app.unitracker.desktop')
 
 function databasePath(): string {
   return process.env.TRACKER_DB?.trim() || join(app.getPath('userData'), 'tracker.db')
@@ -126,6 +148,21 @@ function firedStore(path: string): FiredStore {
   }
 }
 
+/**
+ * macOS: hidden-inset title bar with the traffic lights in the toolbar.
+ * Windows/Linux: no title bar; the toolbar drags the window and the system
+ * draws the caption buttons over its right end (renderer reserves that space).
+ */
+function windowChrome(): BrowserWindowConstructorOptions {
+  if (isMac) return { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 20 } }
+  const c = windowColors()
+  return {
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: c.toolbar, symbolColor: c.symbols, height: TOOLBAR_HEIGHT - 1 },
+    autoHideMenuBar: true,
+  }
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -134,9 +171,8 @@ function createWindow(): BrowserWindow {
     minHeight: 600,
     show: false,
     title: 'Uni Tracker',
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 18, y: 20 },
-    backgroundColor: '#FFFFFF',
+    ...windowChrome(),
+    backgroundColor: windowColors().background,
     ...(hasAppIcon ? { icon: appIcon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -193,8 +229,21 @@ void app.whenReady().then(async () => {
     notificationsSupported: Notification.isSupported(),
   })
 
-  // Built MCP server next to this app in the repo (apps/mcp/dist); packaging (phase 6) moves it.
-  const mcpServerPath = join(app.getAppPath(), '..', 'mcp', 'dist', 'index.js')
+  // The installed app carries the bundled MCP server as an extra resource
+  // (electron-builder.yml); development runs use the repo's apps/mcp/dist build.
+  const mcpServerPath = app.isPackaged
+    ? join(process.resourcesPath, 'mcp', 'uni-tracker-mcp.mjs')
+    : join(app.getAppPath(), '..', 'mcp', 'dist', 'index.js')
+
+  // Follow the system appearance: recolour the Windows caption buttons and the
+  // window background behind the page.
+  nativeTheme.on('updated', () => {
+    const c = windowColors()
+    for (const w of BrowserWindow.getAllWindows()) {
+      w.setBackgroundColor(c.background)
+      if (!isMac) w.setTitleBarOverlay({ color: c.toolbar, symbolColor: c.symbols })
+    }
+  })
 
   const onDataChanged = () => {
     liveCalendar.schedule()
@@ -237,7 +286,15 @@ void app.whenReady().then(async () => {
       onDataChanged()
       void mcpStatus(ui()).then((s) => (lastPending = s.pending))
     },
-    mcpServerPath,
+    mcpConfig: () =>
+      mcpConfig({
+        serverPath: mcpServerPath,
+        serverBuilt: existsSync(mcpServerPath),
+        dbPath,
+        appExecutable: process.execPath,
+        packaged: app.isPackaged,
+        platform: process.platform,
+      }),
     liveCalendar: {
       info: liveCalendar.info,
       reveal: () => shell.showItemInFolder(liveCalendar.info().path),

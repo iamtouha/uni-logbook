@@ -50,7 +50,7 @@ export const URGENCY_TONES: Record<Urgency, 'red' | 'orange' | 'amber' | 'blue' 
 }
 
 export const URGENCY_COLORS: Record<Urgency, string> = {
-  overdue: '#a1201a',
+  overdue: 'var(--color-danger-ink)',
   critical: '#d93025',
   soon: '#e8710a',
   upcoming: '#2f5bd3',

@@ -49,7 +49,7 @@ function Details({ input }: { input: unknown }) {
   return (
     <details className="text-xs">
       <summary className="cursor-default text-ink-3 select-none">Details</summary>
-      <pre className="selectable m-0 mt-1 max-h-48 overflow-auto rounded bg-[#f5f5f7] p-2 font-mono text-[11px] whitespace-pre-wrap">
+      <pre className="selectable m-0 mt-1 max-h-48 overflow-auto rounded bg-surface-2 p-2 font-mono text-[11px] whitespace-pre-wrap">
         {JSON.stringify(input, null, 2)}
       </pre>
     </details>
@@ -108,7 +108,7 @@ function PendingGroup() {
           {items.map((p) => (
             <li
               key={p.id}
-              className="flex items-start gap-3 border-b border-[#efeff2] px-3.5 py-2.5 last:border-b-0"
+              className="flex items-start gap-3 border-b border-line-soft px-3.5 py-2.5 last:border-b-0"
             >
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span>{p.summary}</span>
@@ -147,7 +147,7 @@ function ActivityRow({ a, onUndo, busy }: { a: McpActivity; onUndo: () => void; 
   const changes = useQuery('mcp:changes', { id: a.id }, open)
   const undone = a.status === 'applied' && a.changes > 0 && a.live === 0
   return (
-    <li className="flex flex-col gap-1 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0">
+    <li className="flex flex-col gap-1 border-b border-line-soft px-3.5 py-2 last:border-b-0">
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className={undone ? 'text-ink-3 line-through' : undefined}>{a.summary}</span>
@@ -167,7 +167,7 @@ function ActivityRow({ a, onUndo, busy }: { a: McpActivity; onUndo: () => void; 
         )}
       </div>
       {open && changes.data && (
-        <div className="rounded-md border border-[#efeff2]">
+        <div className="rounded-md border border-line-soft">
           <ChangeRows changes={changes.data} />
         </div>
       )}
@@ -194,7 +194,7 @@ function ActivityGroup() {
         <ErrorText>{error}</ErrorText>
       </div>
       {sessions.length === 0 && (
-        <div className="rounded-lg border border-[#e0e0e4] bg-white px-3.5 py-3 text-xs text-ink-3">
+        <div className="rounded-lg border border-line bg-surface px-3.5 py-3 text-xs text-ink-3">
           No MCP changes yet.
         </div>
       )}
@@ -202,8 +202,8 @@ function ActivityGroup() {
         const last = s.items[s.items.length - 1]!
         const live = s.items.some((a) => a.live > 0)
         return (
-          <div key={s.id} className="rounded-lg border border-[#e0e0e4] bg-white">
-            <div className="flex items-center gap-2 border-b border-[#efeff2] bg-[#fafafb] px-3.5 py-1.5 text-xs">
+          <div key={s.id} className="rounded-lg border border-line bg-surface">
+            <div className="flex items-center gap-2 border-b border-line-soft bg-surface-2 px-3.5 py-1.5 text-xs">
               <span className="flex-1 text-ink-2">
                 <span className="font-semibold">{last.clientName ?? 'MCP client'}</span> · session
                 from {stamp(last.requestedAt)}
@@ -239,7 +239,7 @@ function ActivityGroup() {
 function CopyBlock({ label, text }: { label: ReactNode; text: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className="flex flex-col gap-1 border-b border-[#efeff2] px-3.5 py-2.5 last:border-b-0">
+    <div className="flex flex-col gap-1 border-b border-line-soft px-3.5 py-2.5 last:border-b-0">
       <div className="flex items-center gap-2">
         <span className="flex-1">{label}</span>
         <Button
@@ -254,7 +254,7 @@ function CopyBlock({ label, text }: { label: ReactNode; text: string }) {
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
-      <pre className="selectable m-0 overflow-auto rounded bg-[#f5f5f7] p-2 font-mono text-[11px] whitespace-pre-wrap">
+      <pre className="selectable m-0 overflow-auto rounded bg-surface-2 p-2 font-mono text-[11px] whitespace-pre-wrap">
         {text}
       </pre>
     </div>
@@ -264,16 +264,37 @@ function CopyBlock({ label, text }: { label: ReactNode; text: string }) {
 function ConnectGroup() {
   const q = useQuery('mcp:config')
   const c = q.data
+  const [picked, setPicked] = useState<'app' | 'node' | null>(null)
+  const runtime = picked ?? (c?.packaged ? 'app' : 'node')
+  const client = c?.[runtime]
   return (
-    <Group title="Connect a Client">
-      {!c ? (
+    <Group
+      title="Connect a Client"
+      actions={
+        <Segmented
+          label="Run the MCP server with"
+          value={runtime}
+          onChange={setPicked}
+          options={[
+            { value: 'app', label: 'This App' },
+            { value: 'node', label: 'Node 24' },
+          ]}
+        />
+      }
+    >
+      {!c || !client ? (
         <p className="m-0 px-3.5 py-3 text-xs text-ink-3">{q.error ?? 'Loading…'}</p>
       ) : (
         <>
+          <p className="m-0 border-b border-line-soft px-3.5 py-2.5 text-xs text-ink-2">
+            {runtime === 'app'
+              ? 'Runs the server with this app’s own runtime (ELECTRON_RUN_AS_NODE), so the machine needs no Node. Keep the app where it is installed: moving it breaks the path.'
+              : 'Runs the server with Node 24 or later, which must be on the PATH of the MCP client.'}
+          </p>
           {!c.serverBuilt && (
-            <p className="m-0 border-b border-[#efeff2] px-3.5 py-2.5 text-xs text-[#8a4b00]">
+            <p className="m-0 border-b border-line-soft px-3.5 py-2.5 text-xs text-warning">
               The server is not built yet. Run <code className="font-mono">npm run mcp:build</code>{' '}
-              in the project folder. It needs Node 24.
+              in the project folder.
             </p>
           )}
           <CopyBlock
@@ -285,9 +306,9 @@ function ConnectGroup() {
                 </span>
               </span>
             }
-            text={c.snippet}
+            text={client.snippet}
           />
-          <CopyBlock label="Claude Code" text={c.claudeCodeCommand} />
+          <CopyBlock label="Claude Code" text={client.claudeCodeCommand} />
         </>
       )}
     </Group>
@@ -299,7 +320,7 @@ export function McpScreen() {
   const { error, run } = useAction()
   const mode = status.data?.mode ?? 'ask'
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-white">
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <ToolbarTitle title="MCP" subtitle="Claude and other MCP clients" />
         <span className="text-xs text-ink-2">Write access</span>
@@ -314,7 +335,7 @@ export function McpScreen() {
           ]}
         />
       </Toolbar>
-      <div className="min-h-0 flex-1 overflow-auto bg-[#f2f2f5]">
+      <div className="min-h-0 flex-1 overflow-auto bg-surface-3">
         {!status.data && status.error ? (
           <Empty title="Couldn’t load MCP status">{status.error}</Empty>
         ) : (

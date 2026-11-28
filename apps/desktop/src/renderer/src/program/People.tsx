@@ -34,7 +34,7 @@ export function People({ programId }: { programId: string }) {
         </Button>
       </div>
       {d.contacts.length === 0 ? (
-        <div className="rounded-lg border border-[#e0e0e4] bg-white">
+        <div className="rounded-lg border border-line bg-surface">
           <Empty title="No contacts yet">
             Add the professors or admissions staff for this program, then log each email you send.
           </Empty>
@@ -135,7 +135,7 @@ function Person({
       }
     >
       {c.researchFit && (
-        <p className="m-0 border-b border-[#efeff2] px-3.5 py-2 text-xs text-ink-2">
+        <p className="m-0 border-b border-line-soft px-3.5 py-2 text-xs text-ink-2">
           <span className="font-semibold text-ink-3">Research fit · </span>
           {c.researchFit}
         </p>
@@ -149,7 +149,7 @@ function Person({
               <button
                 type="button"
                 onClick={() => onEmail(o)}
-                className="flex w-full items-start gap-3 border-b border-[#efeff2] px-3.5 py-2 text-left text-xs last:border-b-0 hover:bg-[#f5f7fd]"
+                className="flex w-full items-start gap-3 border-b border-line-soft px-3.5 py-2 text-left text-xs last:border-b-0 hover:bg-accent-soft"
               >
                 <span className="flex w-20 shrink-0 flex-col items-start pt-px">
                   <span className="font-medium">{formatDay(o.sentAt, true)}</span>
@@ -159,7 +159,7 @@ function Person({
                   aria-hidden="true"
                   className={cx(
                     'mt-1 size-2 shrink-0 rounded-full',
-                    i === 0 ? 'bg-accent' : 'bg-[#c7c7cc]',
+                    i === 0 ? 'bg-accent' : 'bg-line-strong',
                   )}
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">

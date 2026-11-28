@@ -14,6 +14,7 @@ const api: Api = {
     ipcRenderer.on(DATA_CHANGED_EVENT, handler)
     return () => ipcRenderer.removeListener(DATA_CHANGED_EVENT, handler)
   },
+  platform: process.platform,
 }
 
 contextBridge.exposeInMainWorld('api', api)

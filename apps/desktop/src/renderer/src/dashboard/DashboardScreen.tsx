@@ -55,7 +55,7 @@ export function DashboardScreen() {
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-white">
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <ToolbarTitle
           title="Dashboard"
@@ -77,7 +77,7 @@ export function DashboardScreen() {
           </div>
           <aside
             aria-label="Needs attention"
-            className="flex w-[320px] shrink-0 flex-col gap-4 overflow-auto border-l border-[#e5e5ea] bg-[#fafafb] p-4"
+            className="flex w-[320px] shrink-0 flex-col gap-4 overflow-auto border-l border-line bg-surface-2 p-4"
           >
             <Tiles d={d} />
             <OpensThisMonth d={d} />
@@ -124,7 +124,7 @@ function Upcoming({ d }: { d: Dashboard }) {
 
   return (
     <section aria-labelledby="upcoming" className="flex flex-col">
-      <div className="flex h-11 items-center gap-3 border-b border-[#e5e5ea] px-4">
+      <div className="flex h-11 items-center gap-3 border-b border-line px-4">
         <h2 id="upcoming" className="m-0 text-[13px] font-semibold">
           Next 30 Days
         </h2>
@@ -160,7 +160,7 @@ function Upcoming({ d }: { d: Dashboard }) {
       ) : (
         groups.map((g) => (
           <div key={g.label}>
-            <div className="border-b border-[#efeff2] bg-[#fafafb] px-4 pt-2 pb-1 text-[11px] font-semibold text-ink-3">
+            <div className="border-b border-line-soft bg-surface-2 px-4 pt-2 pb-1 text-[11px] font-semibold text-ink-3">
               {g.label}
             </div>
             {g.rows.map((i) => {
@@ -180,7 +180,7 @@ function Upcoming({ d }: { d: Dashboard }) {
                           tab: e.letterRequestId ? 'letters' : 'dates',
                         })
                   }
-                  className="flex w-full items-start gap-3 border-b border-[#efeff2] px-4 py-2 text-left hover:bg-[#f2f5fd]"
+                  className="flex w-full items-start gap-3 border-b border-line-soft px-4 py-2 text-left hover:bg-accent-soft"
                 >
                   <span className="flex w-[84px] shrink-0 flex-col">
                     <span className="font-medium">{formatHome(m, false).split(',')[0]}</span>
@@ -242,7 +242,7 @@ function Unverified({ d }: { d: Dashboard }) {
   if (dates.length === 0 && fields.length === 0) return null
   return (
     <section aria-labelledby="unverified" className="mt-4 flex flex-col">
-      <div className="flex h-9 items-center gap-3 border-y border-[#e5e5ea] bg-[#fafafb] px-4">
+      <div className="flex h-9 items-center gap-3 border-y border-line bg-surface-2 px-4">
         <h2 id="unverified" className="m-0 text-[13px] font-semibold">
           Needs Verification
         </h2>
@@ -255,7 +255,7 @@ function Unverified({ d }: { d: Dashboard }) {
           key={e.id}
           type="button"
           onClick={() => e.programId && nav.go({ name: 'program', id: e.programId, tab: 'dates' })}
-          className="flex w-full items-center gap-3 border-b border-[#efeff2] px-4 py-2 text-left hover:bg-[#f2f5fd]"
+          className="flex w-full items-center gap-3 border-b border-line-soft px-4 py-2 text-left hover:bg-accent-soft"
         >
           <KindDot kind={e.kind} />
           <span className="w-44 shrink-0 truncate font-medium">{eventTitle(e)}</span>
@@ -275,7 +275,7 @@ function Unverified({ d }: { d: Dashboard }) {
           key={f.programId}
           type="button"
           onClick={() => nav.go({ name: 'program', id: f.programId, tab: 'requirements' })}
-          className="flex w-full items-center gap-3 border-b border-[#efeff2] px-4 py-2 text-left hover:bg-[#f2f5fd]"
+          className="flex w-full items-center gap-3 border-b border-line-soft px-4 py-2 text-left hover:bg-accent-soft"
         >
           <KindDot color="#c98a2b" />
           <span className="w-44 shrink-0 truncate font-medium">
@@ -305,7 +305,7 @@ function Tile({
   tone?: string
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-[#e5e5ea] bg-white px-3 py-2.5">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-line bg-surface px-3 py-2.5">
       <span className="text-[11px] font-semibold text-ink-3">{label}</span>
       <span className="truncate text-[20px] font-semibold tabular-nums" style={{ color: tone }}>
         {value}
@@ -324,19 +324,19 @@ function Tiles({ d }: { d: Dashboard }) {
       <Tile
         label="Next deadline"
         value={n ? countdownSpan(n.countdown).split(',')[0] : '—'}
-        tone={n && n.countdown.days <= 7 ? '#a04800' : undefined}
+        tone={n && n.countdown.days <= 7 ? 'var(--color-warning)' : undefined}
         sub={n?.program ? `${n.program.university}` : 'None upcoming'}
       />
       <Tile
         label="Overdue follow-ups"
         value={d.overdueFollowUps.length}
-        tone={d.overdueFollowUps.length ? '#a1201a' : undefined}
+        tone={d.overdueFollowUps.length ? 'var(--color-danger-ink)' : undefined}
         sub={d.overdueFollowUps.length ? 'No reply yet' : 'All caught up'}
       />
       <Tile
         label="Missing letters"
         value={d.missingLetters.reduce((n, m) => n + (m.required - m.received), 0)}
-        tone={d.missingLetters.length ? '#a1201a' : undefined}
+        tone={d.missingLetters.length ? 'var(--color-danger-ink)' : undefined}
         sub={
           d.missingLetters.length
             ? `${d.missingLetters.length} ${d.missingLetters.length === 1 ? 'program' : 'programs'}`
@@ -346,7 +346,7 @@ function Tiles({ d }: { d: Dashboard }) {
       <Tile
         label="Unverified"
         value={unverified}
-        tone={unverified ? '#8a4b00' : undefined}
+        tone={unverified ? 'var(--color-warning)' : undefined}
         sub="Values and dates"
       />
     </div>
@@ -385,17 +385,17 @@ function OverdueFollowUps({ d }: { d: Dashboard }) {
       {d.overdueFollowUps.length === 0 ? (
         <p className="m-0 text-xs text-ink-3">No emails waiting past their follow-up date.</p>
       ) : (
-        <div className="flex flex-col rounded-lg border border-[#e5e5ea] bg-white">
+        <div className="flex flex-col rounded-lg border border-line bg-surface">
           {d.overdueFollowUps.map((o) => (
             <button
               key={o.id}
               type="button"
               onClick={() => nav.go({ name: 'outreach', outreachId: o.id })}
-              className="flex flex-col border-b border-[#efeff2] px-3 py-2 text-left last:border-b-0 hover:bg-[#f2f5fd]"
+              className="flex flex-col border-b border-line-soft px-3 py-2 text-left last:border-b-0 hover:bg-accent-soft"
             >
               <span className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-medium">{o.contact.name}</span>
-                <span className="shrink-0 text-xs font-semibold text-[#a1201a]">
+                <span className="shrink-0 text-xs font-semibold text-danger-ink">
                   {-(o.followUpDaysLeft ?? 0)}d overdue
                 </span>
               </span>
@@ -423,17 +423,17 @@ function MissingLetters({ d }: { d: Dashboard }) {
           No program is short of letters within 14 days of its deadline.
         </p>
       ) : (
-        <div className="flex flex-col rounded-lg border border-[#e5e5ea] bg-white">
+        <div className="flex flex-col rounded-lg border border-line bg-surface">
           {d.missingLetters.map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => nav.go({ name: 'program', id: m.id, tab: 'letters' })}
-              className="flex flex-col border-b border-[#efeff2] px-3 py-2 text-left last:border-b-0 hover:bg-[#f2f5fd]"
+              className="flex flex-col border-b border-line-soft px-3 py-2 text-left last:border-b-0 hover:bg-accent-soft"
             >
               <span className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-medium">{m.university}</span>
-                <span className="shrink-0 text-xs font-semibold text-[#a1201a] tabular-nums">
+                <span className="shrink-0 text-xs font-semibold text-danger-ink tabular-nums">
                   {m.received} of {m.required} in
                 </span>
               </span>
@@ -457,7 +457,7 @@ function OpensThisMonth({ d }: { d: Dashboard }) {
       {d.opensThisMonth.length === 0 ? (
         <p className="m-0 text-xs text-ink-3">No application windows open this month.</p>
       ) : (
-        <div className="flex flex-col rounded-lg border border-[#e5e5ea] bg-white">
+        <div className="flex flex-col rounded-lg border border-line bg-surface">
           {d.opensThisMonth.map((e) => (
             <button
               key={e.id}
@@ -465,7 +465,7 @@ function OpensThisMonth({ d }: { d: Dashboard }) {
               onClick={() =>
                 e.programId && nav.go({ name: 'program', id: e.programId, tab: 'dates' })
               }
-              className="flex flex-col border-b border-[#efeff2] px-3 py-2 text-left last:border-b-0 hover:bg-[#f2f5fd]"
+              className="flex flex-col border-b border-line-soft px-3 py-2 text-left last:border-b-0 hover:bg-accent-soft"
             >
               <span className="truncate font-medium">{e.program?.university}</span>
               <span className="truncate text-xs text-ink-3">
@@ -533,7 +533,7 @@ function Bar({ label, count, max }: { label: string; count: number; max: number 
   return (
     <>
       <span className="truncate text-ink-2">{label}</span>
-      <span className="h-1.5 overflow-hidden rounded-full bg-[#e6e6e9]">
+      <span className="h-1.5 overflow-hidden rounded-full bg-track">
         <span
           className="block h-full rounded-full bg-accent"
           style={{ width: `${(count / max) * 100}%` }}

@@ -20,8 +20,8 @@ export function Letters({ programId }: { programId: string }) {
       <div
         className={
           d.missing
-            ? 'flex items-center gap-4 rounded-lg border border-[#f0b8b3] bg-[#fdf1f0] px-4 py-3'
-            : 'flex items-center gap-4 rounded-lg border border-[#e0e0e4] bg-white px-4 py-3'
+            ? 'flex items-center gap-4 rounded-lg border border-danger-line bg-danger-soft px-4 py-3'
+            : 'flex items-center gap-4 rounded-lg border border-line bg-surface px-4 py-3'
         }
       >
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -54,7 +54,7 @@ export function Letters({ programId }: { programId: string }) {
       {d.missing && (
         <p
           role="alert"
-          className="m-0 -mt-3 flex items-center gap-1.5 px-1 text-xs font-medium text-[#a1201a]"
+          className="m-0 -mt-3 flex items-center gap-1.5 px-1 text-xs font-medium text-danger-ink"
         >
           <IconWarning size={13} />
           {required! - d.received} {required! - d.received === 1 ? 'letter' : 'letters'} missing
@@ -79,7 +79,7 @@ export function Letters({ programId }: { programId: string }) {
           d.letters.map((l) => (
             <div
               key={l.id}
-              className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-2 text-xs last:border-b-0"
+              className="flex items-center gap-3 border-b border-line-soft px-3.5 py-2 text-xs last:border-b-0"
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[13px] font-medium">{l.recommender.name}</span>

@@ -60,7 +60,7 @@ export function ProgramsScreen({ viewId }: { viewId?: string }) {
   const fields = useQuery('fields:list')
   if (!views.data || !fields.data) {
     return (
-      <div className="flex-1 bg-white p-6 text-ink-3">
+      <div className="flex-1 bg-surface p-6 text-ink-3">
         {views.error ?? fields.error ?? 'Loading…'}
       </div>
     )
@@ -161,7 +161,7 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
   const width = columns.filter((id) => catalogue.has(id)).reduce((n, id) => n + widthOf(id), 0)
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-white">
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <ToolbarTitle
           title={view?.name ?? 'Programs'}
@@ -181,8 +181,8 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
             />
           )}
         </div>
-        <span className="mx-1 h-[18px] w-px bg-[#d4d4d9]" />
-        <label className="flex h-[26px] w-52 items-center gap-1.5 rounded-[7px] bg-[#e8e8eb] px-2 text-ink-3">
+        <span className="mx-1 h-[18px] w-px bg-line-strong" />
+        <label className="flex h-[26px] w-52 items-center gap-1.5 rounded-[7px] bg-track px-2 text-ink-3">
           <IconSearch size={14} />
           <input
             type="search"
@@ -204,13 +204,13 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
         </Button>
       </Toolbar>
 
-      <div className="flex h-[34px] shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#e5e5ea] px-4 text-xs">
+      <div className="flex h-[34px] shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line px-4 text-xs">
         <FilterChips filter={filter} fields={fields} onChange={setFilter} />
         <div className="relative">
           <button
             type="button"
             onClick={() => setFilterOpen(!filterOpen)}
-            className="h-[22px] rounded-full border border-dashed border-[#b4b4bc] px-2 whitespace-nowrap text-ink-2 hover:bg-black/5"
+            className="h-[22px] rounded-full border border-dashed border-line-strong px-2 whitespace-nowrap text-ink-2 hover:bg-fill"
           >
             + Filter
           </button>
@@ -244,7 +244,7 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
-        {programs.error && <p className="m-4 text-[#c0261c]">{programs.error}</p>}
+        {programs.error && <p className="m-4 text-danger">{programs.error}</p>}
         {total.data?.length === 0 ? (
           <Empty title="No programs yet">
             Add the first program you’re considering, or import a spreadsheet you already keep. You
@@ -280,10 +280,10 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
                           sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined
                         }
                         className={cx(
-                          'sticky top-0 z-[1] h-6 border-b border-[#dcdce0] p-0 text-left text-[11px] font-semibold',
-                          i > 0 && 'border-l border-l-[#e5e5ea]',
-                          custom ? 'bg-[#f2f5fd] text-[#1f3f99]' : 'bg-[#f7f7f8] text-ink-2',
-                          sorted && 'bg-[#eeeef1] text-ink',
+                          'sticky top-0 z-[1] h-6 border-b border-line p-0 text-left text-[11px] font-semibold',
+                          i > 0 && 'border-l border-l-line',
+                          custom ? 'bg-accent-soft text-accent-ink' : 'bg-surface-2 text-ink-2',
+                          sorted && 'bg-track text-ink',
                         )}
                       >
                         <button
@@ -309,8 +309,8 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
                   key={r.id}
                   onClick={() => nav.go({ name: 'program', id: r.original.id })}
                   className={cx(
-                    'h-7 cursor-default hover:bg-[#e8eefc]',
-                    n % 2 === 1 && 'bg-[#f7f7f9]',
+                    'h-7 cursor-default hover:bg-accent-tint',
+                    n % 2 === 1 && 'bg-surface-2',
                   )}
                 >
                   {r.getAllCells().map((c, i) => (
@@ -328,13 +328,13 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
         )}
       </div>
 
-      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-[#dcdce0] bg-toolbar px-4 text-[11px] text-ink-3">
+      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-line bg-toolbar px-4 text-[11px] text-ink-3">
         <span>
           {data.length} of {total.data?.length ?? '…'} programs
         </span>
         <span className="flex-1" />
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-[#f2f5fd] shadow-[inset_0_0_0_1px_#c7d4f6]" />{' '}
+          <span className="size-2.5 rounded-sm bg-accent-soft shadow-[inset_0_0_0_1px_#c7d4f6]" />{' '}
           Custom field columns
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -442,7 +442,7 @@ function SaveViewSheet({
         </>
       }
     >
-      <div className="rounded-lg border border-[#e0e0e4]">
+      <div className="rounded-lg border border-line">
         <FormRow label="Name" htmlFor="view-name">
           <TextInput
             id="view-name"
@@ -484,7 +484,7 @@ function Popover({
     <div
       ref={ref}
       className={cx(
-        'no-drag absolute top-8 z-20 rounded-lg border border-[#c9c9ce] bg-white p-2 text-[13px] shadow-[0_10px_30px_rgba(0,0,0,.18)]',
+        'no-drag absolute top-8 z-20 rounded-lg border border-line-strong bg-surface p-2 text-[13px] shadow-[0_10px_30px_rgba(0,0,0,.18)]',
         align === 'right' ? 'right-0' : 'left-0',
       )}
     >
@@ -524,10 +524,7 @@ function ColumnPicker({
         {all
           .filter((c) => !c.custom)
           .map((c) => (
-            <label
-              key={c.id}
-              className="flex items-center gap-2 rounded px-1 py-0.5 hover:bg-black/5"
-            >
+            <label key={c.id} className="flex items-center gap-2 rounded px-1 py-0.5 hover:bg-fill">
               <input
                 type="checkbox"
                 className="accent-accent"
@@ -544,10 +541,7 @@ function ColumnPicker({
         {all
           .filter((c) => c.custom)
           .map((c) => (
-            <label
-              key={c.id}
-              className="flex items-center gap-2 rounded px-1 py-0.5 hover:bg-black/5"
-            >
+            <label key={c.id} className="flex items-center gap-2 rounded px-1 py-0.5 hover:bg-fill">
               <input
                 type="checkbox"
                 className="accent-accent"
@@ -557,7 +551,7 @@ function ColumnPicker({
               {c.label}
             </label>
           ))}
-        <div className="mt-1 border-t border-[#efeff2] pt-1.5">
+        <div className="mt-1 border-t border-line-soft pt-1.5">
           <Button size="sm" onClick={onReset}>
             Reset to Defaults
           </Button>
@@ -748,13 +742,13 @@ function AddFilter({
 
 function Chip({ children, onRemove }: { children: ReactNode; onRemove: () => void }) {
   return (
-    <span className="inline-flex h-[22px] items-center gap-1 rounded-full bg-[#e3eafb] pr-1 pl-2 whitespace-nowrap text-[#1f3f99]">
+    <span className="inline-flex h-[22px] items-center gap-1 rounded-full bg-accent-tint pr-1 pl-2 whitespace-nowrap text-accent-ink">
       {children}
       <button
         type="button"
         aria-label="Remove filter"
         onClick={onRemove}
-        className="inline-flex size-4 items-center justify-center rounded-full bg-[#c7d4f6]"
+        className="inline-flex size-4 items-center justify-center rounded-full bg-accent-line"
       >
         <IconX size={8} />
       </button>
@@ -785,7 +779,7 @@ function FilterChips({
     if (values.length === 0) continue
     chips.push(
       <Chip key={b.id} onRemove={() => onChange({ ...filter, [b.id]: undefined })}>
-        {b.label} <span className="text-[#3f5bb0]">is</span>{' '}
+        {b.label} <span className="text-accent-ink">is</span>{' '}
         {values.map((v) => label(b.id, v)).join(' or ')}
       </Chip>,
     )
@@ -804,7 +798,7 @@ function FilterChips({
         key={`f${i}`}
         onRemove={() => onChange({ ...filter, fields: filter.fields!.filter((_, j) => j !== i) })}
       >
-        {def?.label ?? f.key} <span className="text-[#3f5bb0]">{OP_LABELS[f.op]}</span> {shown}
+        {def?.label ?? f.key} <span className="text-accent-ink">{OP_LABELS[f.op]}</span> {shown}
       </Chip>,
     )
   })

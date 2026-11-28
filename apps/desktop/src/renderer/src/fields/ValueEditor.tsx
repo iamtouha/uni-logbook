@@ -131,7 +131,7 @@ function TestRequirementEditor({
           />
           <button
             type="button"
-            className="text-xs text-ink-3 hover:text-[#c0261c]"
+            className="text-xs text-ink-3 hover:text-danger"
             onClick={() => setBands(bands.filter((_, j) => j !== i))}
           >
             Remove

@@ -49,7 +49,7 @@ export function LibraryScreen({
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-white">
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <ToolbarTitle
           title="Fields & Templates"
@@ -76,7 +76,7 @@ export function LibraryScreen({
         </Button>
       </Toolbar>
       {(message || error) && (
-        <div className="flex items-center gap-2 border-b border-[#e5e5ea] bg-[#fafafb] px-4 py-1.5 text-xs">
+        <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-1.5 text-xs">
           <span className="flex-1 text-ink-2">{message}</span>
           <ErrorText>{error}</ErrorText>
         </div>
@@ -112,7 +112,7 @@ function Templates({ selectedId }: { selectedId?: string }) {
       <div
         role="listbox"
         aria-label="Templates"
-        className="w-[250px] shrink-0 overflow-auto border-r border-[#e5e5ea] p-2"
+        className="w-[250px] shrink-0 overflow-auto border-r border-line p-2"
       >
         {list.data?.length === 0 && <p className="p-2 text-ink-3">No templates yet.</p>}
         {list.data?.map((t) => (
@@ -124,7 +124,7 @@ function Templates({ selectedId }: { selectedId?: string }) {
             onClick={() => nav.go({ name: 'library', tab: 'templates', templateId: t.id })}
             className={cx(
               'flex w-full flex-col gap-px rounded-md px-2 py-1.5 text-left',
-              t.id === id ? 'bg-accent text-white' : 'hover:bg-black/[.04]',
+              t.id === id ? 'bg-accent text-white' : 'hover:bg-fill',
             )}
           >
             <span className="flex justify-between gap-2">
@@ -133,14 +133,14 @@ function Templates({ selectedId }: { selectedId?: string }) {
                 v{t.version}
               </span>
             </span>
-            <span className={cx('text-xs', t.id === id ? 'text-[#dce4fa]' : 'text-ink-3')}>
+            <span className={cx('text-xs', t.id === id ? 'text-white/85' : 'text-ink-3')}>
               {t.fieldCount} field{t.fieldCount === 1 ? '' : 's'} · used by {t.usedBy}
               {t.behind > 0 && ` · ${t.behind} behind`}
             </span>
           </button>
         ))}
       </div>
-      <div className="min-w-0 flex-1 overflow-auto bg-[#f2f2f5]">
+      <div className="min-w-0 flex-1 overflow-auto bg-surface-3">
         {!id && list.data && (
           <Empty title="No templates">
             Make one with “New Template”, or open a program and choose “Save as Template”.
@@ -193,7 +193,7 @@ function NewTemplateSheet({
         </>
       }
     >
-      <div className="rounded-lg border border-[#e0e0e4]">
+      <div className="rounded-lg border border-line">
         <FormRow label="Name" htmlFor="nt-name">
           <TextInput
             id="nt-name"
@@ -229,7 +229,7 @@ function Fields() {
       ) : (
         <div className="text-xs">
           <div
-            className={`${cols} sticky top-0 h-6 items-center border-b border-[#dcdce0] bg-[#f7f7f8] px-4 text-[11px] font-semibold text-ink-2`}
+            className={`${cols} sticky top-0 h-6 items-center border-b border-line bg-surface-2 px-4 text-[11px] font-semibold text-ink-2`}
           >
             <span>Label</span>
             <span>Key</span>
@@ -245,8 +245,8 @@ function Fields() {
               type="button"
               onClick={() => setEditing(f)}
               className={cx(
-                `${cols} min-h-7 w-full items-center px-4 text-left hover:bg-[#e8eefc]`,
-                i % 2 === 1 && 'bg-[#f7f7f9]',
+                `${cols} min-h-7 w-full items-center px-4 text-left hover:bg-accent-tint`,
+                i % 2 === 1 && 'bg-surface-2',
               )}
             >
               <span className="truncate text-[13px] font-medium">{f.label}</span>

@@ -12,3 +12,4 @@ coverage/
 # The user's real tracker spreadsheet: personal data, kept out of git.
 # Tests that need it skip when it is missing.
 fixtures/Application_Tracker_2027.xlsx
+release/

@@ -35,7 +35,7 @@ function StatusCell({
   }
   if (f.status === 'same') return <span className="text-ink-3">No change</span>
   return (
-    <span className="font-semibold text-[#1a6b3c]">{f.status === 'fill' ? 'Fill in' : 'Add'}</span>
+    <span className="font-semibold text-success">{f.status === 'fill' ? 'Fill in' : 'Add'}</span>
   )
 }
 
@@ -59,9 +59,9 @@ export function PlanView({
 
   return (
     <div className="flex flex-col gap-3 text-xs">
-      <div className="overflow-hidden rounded-lg border border-[#e5e5ea]">
+      <div className="overflow-hidden rounded-lg border border-line">
         <div
-          className={`${cols} h-6 items-center bg-[#f7f7f8] text-[11px] font-semibold text-ink-2`}
+          className={`${cols} h-6 items-center bg-surface-2 text-[11px] font-semibold text-ink-2`}
         >
           <span className="px-2.5">Field</span>
           <span className="px-2.5">Value</span>
@@ -69,12 +69,12 @@ export function PlanView({
           <span className="px-2.5">Result</span>
         </div>
         {fields.length === 0 && (
-          <p className="m-0 border-t border-[#efeff2] px-2.5 py-2 text-ink-3">No field changes.</p>
+          <p className="m-0 border-t border-line-soft px-2.5 py-2 text-ink-3">No field changes.</p>
         )}
         {fields.map((f) => (
           <div
             key={f.key}
-            className={`${cols} items-center border-t border-[#efeff2] py-1.5 ${f.conflict || f.status === 'existing' ? 'bg-[#fffaf2]' : ''}`}
+            className={`${cols} items-center border-t border-line-soft py-1.5 ${f.conflict || f.status === 'existing' ? 'bg-warning-soft' : ''}`}
           >
             <span className="flex flex-col px-2.5">
               <span className="font-medium">{f.label}</span>
@@ -118,7 +118,7 @@ export function PlanView({
 
       {(checklist.length > 0 || dates.length > 0) && (
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-lg border border-[#e5e5ea] px-2.5 py-2">
+          <div className="rounded-lg border border-line px-2.5 py-2">
             <span className="text-[11px] font-semibold text-ink-2">Checklist items to add</span>
             {checklist.length === 0 && <p className="m-0 text-ink-3">None</p>}
             <ul className="m-0 list-none p-0">
@@ -129,7 +129,7 @@ export function PlanView({
               ))}
             </ul>
           </div>
-          <div className="rounded-lg border border-[#e5e5ea] px-2.5 py-2">
+          <div className="rounded-lg border border-line px-2.5 py-2">
             <span className="text-[11px] font-semibold text-ink-2">Dates to add (estimated)</span>
             {dates.length === 0 && <p className="m-0 text-ink-3">None</p>}
             <ul className="m-0 list-none p-0">

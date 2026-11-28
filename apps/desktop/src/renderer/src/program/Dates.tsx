@@ -83,10 +83,17 @@ export function Dates({ programId }: { programId: string }) {
   )
 }
 
+/** The Add Date sheet on its own, for a program picked elsewhere (command palette). */
+export function AddDateSheet({ programId, onClose }: { programId: string; onClose: () => void }) {
+  const q = useQuery('dates:forProgram', { programId })
+  if (!q.data) return null
+  return <DateSheet programId={programId} data={q.data} event={null} onClose={onClose} />
+}
+
 function NextDeadline({ data }: { data: ProgramDates }) {
   const n = data.nextDeadline
   return (
-    <div className="flex items-center gap-4 rounded-lg border border-[#e0e0e4] bg-white px-4 py-3">
+    <div className="flex items-center gap-4 rounded-lg border border-line bg-surface px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[11px] font-semibold text-ink-3">Next deadline</span>
         {n ? (
@@ -116,7 +123,7 @@ function DateRow({ e, onEdit }: { e: EventView; onEdit: () => void }) {
     <button
       type="button"
       onClick={onEdit}
-      className="flex w-full items-center gap-3 border-b border-[#efeff2] px-3.5 py-2 text-left last:border-b-0 hover:bg-[#f5f7fd]"
+      className="flex w-full items-center gap-3 border-b border-line-soft px-3.5 py-2 text-left last:border-b-0 hover:bg-accent-soft"
     >
       <KindDot kind={e.kind} />
       <span className="flex w-44 shrink-0 flex-col">
@@ -257,7 +264,7 @@ function DateSheet({
           </>
         }
       >
-        <div className="mb-1 rounded-lg border border-[#e0e0e4]">
+        <div className="mb-1 rounded-lg border border-line">
           <FormRow label="Kind" htmlFor="date-kind">
             <Select
               id="date-kind"
@@ -361,7 +368,7 @@ function DateSheet({
             )}
           </FormRow>
         </div>
-        <div className="my-3 rounded-lg border border-[#e0e0e4]">
+        <div className="my-3 rounded-lg border border-line">
           <FormRow label="Checked">
             <span className="flex flex-col gap-1">
               <Checkbox

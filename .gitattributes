@@ -1,0 +1,9 @@
+# Keep LF in the working tree on every OS (Windows checkouts included), so
+# Prettier's check and generated files stay byte-identical across platforms.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.xlsx binary
+*.db binary

@@ -1,6 +1,7 @@
 #!/bin/sh
-# Regenerate icon.png (1024px) and icon.icns from icon.svg / icon-small.svg.
-# Needs rsvg-convert (brew install librsvg) and macOS iconutil.
+# Regenerate icon.png (1024px), icon.icns (macOS) and icon.ico (Windows) from
+# icon.svg / icon-small.svg. Needs rsvg-convert (brew install librsvg), macOS
+# iconutil and Node 24. The outputs are committed, so Windows builds need none of this.
 set -eu
 cd "$(dirname "$0")"
 
@@ -22,5 +23,12 @@ render icon.svg 1024 icon_512x512@2x.png
 
 iconutil -c icns "$set_dir" -o icon.icns
 cp "$set_dir/icon_512x512@2x.png" icon.png
+
+ico_dir=$(dirname "$set_dir")/ico
+mkdir -p "$ico_dir"
+for size in 16 24 32; do rsvg-convert -w $size -h $size icon-small.svg -o "$ico_dir/$size.png"; done
+for size in 48 64 128 256; do rsvg-convert -w $size -h $size icon.svg -o "$ico_dir/$size.png"; done
+node png-to-ico.mts icon.ico "$ico_dir/16.png" "$ico_dir/24.png" "$ico_dir/32.png" \
+  "$ico_dir/48.png" "$ico_dir/64.png" "$ico_dir/128.png" "$ico_dir/256.png"
 rm -rf "$(dirname "$set_dir")"
-echo "Wrote $(pwd)/icon.icns and icon.png"
+echo "Wrote $(pwd)/icon.icns, icon.ico and icon.png"

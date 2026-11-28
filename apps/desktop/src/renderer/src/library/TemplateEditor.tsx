@@ -122,7 +122,7 @@ export function TemplateEditor({
       </div>
 
       {behind.length > 0 && !dirty && (
-        <div className="flex items-center gap-3 rounded-lg border border-[#d3ddf8] bg-[#f2f5fd] px-3 py-2.5">
+        <div className="flex items-center gap-3 rounded-lg border border-accent-line bg-accent-soft px-3 py-2.5">
           <span className="flex-1">
             {behind.length} program{behind.length === 1 ? '' : 's'} still use
             {behind.length === 1 ? 's' : ''} an older version. Nothing changes until you review the
@@ -135,7 +135,7 @@ export function TemplateEditor({
       )}
 
       {(dirty || error || notice) && (
-        <div className="sticky top-0 z-[2] flex items-center gap-2 rounded-lg border border-[#e0e0e4] bg-white px-3 py-2 shadow-sm">
+        <div className="sticky top-0 z-[2] flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 shadow-sm">
           <span className="flex-1 text-ink-2">
             {dirty
               ? 'Unsaved changes. Changing fields, checklist or dates creates a new version.'
@@ -189,7 +189,7 @@ export function TemplateEditor({
           return (
             <div
               key={item.key}
-              className="flex items-start gap-3 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0"
+              className="flex items-start gap-3 border-b border-line-soft px-3.5 py-2 last:border-b-0"
             >
               <span className="flex w-44 shrink-0 flex-col">
                 <span className="font-medium">{def?.label ?? item.key}</span>
@@ -238,7 +238,7 @@ export function TemplateEditor({
         {checklist.map((t, i) => (
           <div
             key={i}
-            className="flex items-center gap-2 border-b border-[#efeff2] px-3.5 py-1.5 last:border-b-0"
+            className="flex items-center gap-2 border-b border-line-soft px-3.5 py-1.5 last:border-b-0"
           >
             <TextInput
               aria-label="Checklist item"
@@ -282,7 +282,7 @@ export function TemplateEditor({
           return (
             <div
               key={i}
-              className="flex flex-wrap items-center gap-2 border-b border-[#efeff2] px-3.5 py-1.5 last:border-b-0"
+              className="flex flex-wrap items-center gap-2 border-b border-line-soft px-3.5 py-1.5 last:border-b-0"
             >
               <Select
                 aria-label="Kind"
@@ -359,7 +359,7 @@ export function TemplateEditor({
             key={u.programId}
             type="button"
             onClick={() => nav.go({ name: 'program', id: u.programId, tab: 'requirements' })}
-            className="flex w-full items-center gap-3 border-b border-[#efeff2] px-3.5 py-2 text-left last:border-b-0 hover:bg-black/[.03]"
+            className="flex w-full items-center gap-3 border-b border-line-soft px-3.5 py-2 text-left last:border-b-0 hover:bg-fill"
           >
             <span className="flex-1">
               <span className="font-medium">{u.university}</span> · {u.programName}

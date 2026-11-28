@@ -334,7 +334,7 @@ function MappingStep({
                 </option>
               ))}
             </Select>
-            <span className="mx-1 h-4 w-px bg-[#d4d4d9]" />
+            <span className="mx-1 h-4 w-px bg-line-strong" />
           </>
         )}
         <span className="text-ink-2">Mapping</span>
@@ -376,7 +376,7 @@ function MappingStep({
       </div>
       {message && <p className="m-0 -mt-2 text-xs text-ink-3">{message}</p>}
 
-      <div className="overflow-hidden rounded-lg border border-[#e0e0e4]">
+      <div className="overflow-hidden rounded-lg border border-line">
         <table className="w-full border-collapse text-xs" style={{ tableLayout: 'fixed' }}>
           <colgroup>
             <col style={{ width: 190 }} />
@@ -385,7 +385,7 @@ function MappingStep({
             <col />
           </colgroup>
           <thead>
-            <tr className="bg-[#f7f7f8] text-left text-[11px] text-ink-2">
+            <tr className="bg-surface-2 text-left text-[11px] text-ink-2">
               <th className="h-6 px-3 font-semibold">Column</th>
               <th className="px-2 font-semibold">Sample</th>
               <th className="px-2 font-semibold">Import as</th>
@@ -402,8 +402,8 @@ function MappingStep({
                 <tr
                   key={h}
                   className={cx(
-                    'border-t border-[#efeff2] align-top',
-                    i % 2 === 1 && 'bg-[#fafafb]',
+                    'border-t border-line-soft align-top',
+                    i % 2 === 1 && 'bg-surface-2',
                     target.kind === 'ignore' && 'text-ink-3',
                   )}
                 >
@@ -491,7 +491,7 @@ function Stat({ n, label, tone }: { n: number; label: string; tone?: 'amber' | '
       <span
         className={cx(
           'text-[20px] font-semibold tabular-nums',
-          tone === 'amber' && n > 0 && 'text-[#8a4b00]',
+          tone === 'amber' && n > 0 && 'text-warning',
           tone === 'gray' && 'text-ink-2',
         )}
       >
@@ -517,7 +517,7 @@ function PreviewStep({
   )
   return (
     <div className="flex flex-col gap-4 pb-1">
-      <div className="flex divide-x divide-[#efeff2] rounded-lg border border-[#e0e0e4]">
+      <div className="flex divide-x divide-line-soft rounded-lg border border-line">
         <Stat n={preview.counts.create} label="programs to create" />
         <Stat n={preview.counts.skip} label="rows skipped" tone="gray" />
         <Stat n={preview.counts.warnings} label="warnings" tone="amber" />
@@ -529,7 +529,7 @@ function PreviewStep({
           {preview.newFields.map((f) => (
             <div
               key={f.key}
-              className="flex items-baseline gap-2 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0"
+              className="flex items-baseline gap-2 border-b border-line-soft px-3.5 py-2 last:border-b-0"
             >
               <Badge tone="green">New</Badge>
               <span className="font-medium">{f.label}</span>
@@ -544,7 +544,7 @@ function PreviewStep({
           {preview.optionAdds.map((f) => (
             <div
               key={f.key}
-              className="flex items-baseline gap-2 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0"
+              className="flex items-baseline gap-2 border-b border-line-soft px-3.5 py-2 last:border-b-0"
             >
               <Badge tone="gray">Options</Badge>
               <span className="font-medium">{f.label}</span>
@@ -573,7 +573,7 @@ function PreviewStep({
         />
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-[#e0e0e4]">
+      <div className="overflow-hidden rounded-lg border border-line">
         <table className="w-full border-collapse text-xs" style={{ tableLayout: 'fixed' }}>
           <colgroup>
             <col style={{ width: 44 }} />
@@ -582,7 +582,7 @@ function PreviewStep({
             <col style={{ width: 200 }} />
           </colgroup>
           <thead>
-            <tr className="bg-[#f7f7f8] text-left text-[11px] text-ink-2">
+            <tr className="bg-surface-2 text-left text-[11px] text-ink-2">
               <th className="h-6 px-3 font-semibold">Row</th>
               <th className="px-2 font-semibold">Program</th>
               <th className="px-2 font-semibold">Creates</th>
@@ -594,8 +594,8 @@ function PreviewStep({
               <tr
                 key={r.rowNumber}
                 className={cx(
-                  'border-t border-[#efeff2] align-top',
-                  r.action === 'skip' && 'bg-[#f7f7f9] text-ink-3',
+                  'border-t border-line-soft align-top',
+                  r.action === 'skip' && 'bg-surface-2 text-ink-3',
                 )}
               >
                 <td className="px-3 py-1.5 tabular-nums text-ink-3">{r.rowNumber}</td>
@@ -624,7 +624,7 @@ function PreviewStep({
                 <td className="px-2 py-1.5">
                   <div className="flex flex-col gap-1">
                     {r.warnings.map((w, i) => (
-                      <span key={i} className="break-words text-[#8a4b00]">
+                      <span key={i} className="break-words text-warning">
                         ⚠︎ {w}
                       </span>
                     ))}

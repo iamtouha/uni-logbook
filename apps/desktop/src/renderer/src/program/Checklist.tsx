@@ -33,13 +33,13 @@ export function Checklist({ detail }: { detail: ProgramDetail }) {
 
   return (
     <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-5">
-      <div className="flex items-center gap-4 rounded-lg border border-[#e0e0e4] bg-white px-4 py-3">
+      <div className="flex items-center gap-4 rounded-lg border border-line bg-surface px-4 py-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-[11px] font-semibold text-ink-3">Progress</span>
           <span className="text-[17px] font-semibold tabular-nums">
             {done} <span className="text-ink-3">of {counted.length} done</span>
           </span>
-          <span className="h-1.5 overflow-hidden rounded-full bg-[#e6e6e9]">
+          <span className="h-1.5 overflow-hidden rounded-full bg-track">
             <span
               className="block h-full rounded-full bg-[#2f9e44]"
               style={{ width: `${counted.length ? (done / counted.length) * 100 : 0}%` }}
@@ -100,7 +100,7 @@ function Row({ item }: { item: ChecklistItem }) {
     void mutate('checklist:update', { id: item.id, patch })
   const muted = item.status === 'not_needed'
   return (
-    <div className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-1.5 text-xs">
+    <div className="flex items-center gap-3 border-b border-line-soft px-3.5 py-1.5 text-xs">
       <button
         type="button"
         role="checkbox"
@@ -110,8 +110,8 @@ function Row({ item }: { item: ChecklistItem }) {
         className={cx(
           'flex size-4 shrink-0 items-center justify-center rounded-full border',
           item.status === 'done'
-            ? 'border-[#1a6b3c] bg-[#2f9e44] text-white'
-            : 'border-[#b8b8be] bg-white',
+            ? 'border-success bg-[#2f9e44] text-white'
+            : 'border-line-strong bg-surface',
         )}
       >
         {item.status === 'done' && <IconCheck size={10} />}
@@ -140,7 +140,7 @@ function Row({ item }: { item: ChecklistItem }) {
         aria-label={`Status of ${item.title}`}
         value={item.status}
         onChange={(e) => set({ status: e.target.value as ChecklistStatus })}
-        className="h-[22px] w-[104px] rounded-[5px] border border-[#c9c9ce] bg-white px-1 text-xs"
+        className="h-[22px] w-[104px] rounded-[5px] border border-line-strong bg-surface px-1 text-xs"
         style={{
           color:
             CHECKLIST_COLORS[item.status] === '#a1a1a6' ? undefined : CHECKLIST_COLORS[item.status],
@@ -159,7 +159,7 @@ function Row({ item }: { item: ChecklistItem }) {
             aria-label={`Delete ${item.title}`}
             title="Delete"
             onClick={() => void mutate('checklist:delete', { id: item.id })}
-            className="inline-flex size-6 items-center justify-center rounded-md text-ink-3 hover:bg-black/5"
+            className="inline-flex size-6 items-center justify-center rounded-md text-ink-3 hover:bg-fill"
           >
             <IconTrash size={13} />
           </button>

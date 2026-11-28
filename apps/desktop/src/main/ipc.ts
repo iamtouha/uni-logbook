@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import {
@@ -51,8 +50,8 @@ export type IpcContext = {
   }
   /** Screen a clicked notification asked to open, cleared once read. */
   takeNavigation: () => Navigation
-  /** Built MCP server entry, for the client config snippet. */
-  mcpServerPath: string
+  /** How MCP clients reach this database (the MCP screen's snippets). */
+  mcpConfig: () => McpConfigInfo
 }
 
 type Handlers = {
@@ -358,7 +357,7 @@ export function registerIpc(ctx: IpcContext): void {
       await core.setWriteMode(ui(), mode)
       return core.mcpStatus(ui())
     },
-    'mcp:config': () => mcpConfig(ctx.mcpServerPath, ctx.dbPath),
+    'mcp:config': () => ctx.mcpConfig(),
     'mcp:pending': () => core.listPendingChanges(ui()),
     'mcp:approve': ({ id }) => core.approvePendingChange(ui(), id),
     'mcp:approveAll': () => core.approveAllPending(ui()),
@@ -407,23 +406,6 @@ export function registerIpc(ctx: IpcContext): void {
         noticeChanges()
       }
     })
-  }
-}
-
-/** The client config shown in the MCP screen (PLAN.md section 5). */
-function mcpConfig(serverPath: string, dbPath: string): McpConfigInfo {
-  const config = {
-    mcpServers: {
-      'uni-tracker': { command: 'node', args: [serverPath], env: { TRACKER_DB: dbPath } },
-    },
-  }
-  const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
-  return {
-    serverPath,
-    serverBuilt: existsSync(serverPath),
-    dbPath,
-    snippet: JSON.stringify(config, null, 2),
-    claudeCodeCommand: `claude mcp add uni-tracker --env TRACKER_DB=${q(dbPath)} -- node ${q(serverPath)}`,
   }
 }
 

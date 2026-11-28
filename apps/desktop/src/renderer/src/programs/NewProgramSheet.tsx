@@ -70,7 +70,7 @@ export function NewProgramSheet({
       }
     >
       <div className="flex flex-col gap-3 pb-1">
-        <div className="rounded-lg border border-[#e0e0e4]">
+        <div className="rounded-lg border border-line">
           <FormRow label="University" htmlFor="np-uni">
             <TextInput
               id="np-uni"
@@ -162,7 +162,7 @@ export function NewProgramSheet({
           </FormRow>
         </div>
         {(templates.data?.length ?? 0) > 0 && (
-          <div className="rounded-lg border border-[#e0e0e4]">
+          <div className="rounded-lg border border-line">
             <FormRow
               label="Start from templates"
               hint="Applied in this order; you’ll see a preview first."

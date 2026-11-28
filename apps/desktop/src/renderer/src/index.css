@@ -1,8 +1,10 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI',
+    system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --color-accent: #2f5bd3;
   --color-ink: #1d1d1f;
   --color-ink-2: #3a3a3c;
@@ -10,6 +12,69 @@
   --color-hairline: #e5e5ea;
   --color-sidebar: #ededf0;
   --color-toolbar: #f7f7f8;
+  /* Surfaces: window content, inset rows and grouped backgrounds. */
+  --color-surface: #ffffff;
+  --color-surface-2: #f8f8f9;
+  --color-surface-3: #f2f2f5;
+  /* Separators, from table rules to control borders. */
+  --color-line-soft: #efeff2;
+  --color-line: #e2e2e7;
+  --color-line-strong: #c9c9ce;
+  /* Hover/pressed fills and control tracks. */
+  --color-fill: rgb(0 0 0 / 0.05);
+  --color-fill-strong: rgb(0 0 0 / 0.1);
+  --color-track: #e6e6e9;
+  --color-accent-soft: #f2f5fd;
+  --color-accent-tint: #e5ebfb;
+  --color-accent-line: #cdd9f7;
+  --color-accent-ink: #1f3f99;
+  --color-danger: #c0261c;
+  --color-danger-ink: #a1201a;
+  --color-danger-soft: #fdeeed;
+  --color-danger-line: #f2c0bb;
+  --color-success: #1a6b3c;
+  --color-success-soft: #e3f3e8;
+  --color-success-line: #b2dac0;
+  --color-warning: #8a4b00;
+  --color-warning-soft: #fff4e3;
+}
+
+/* Dark appearance follows the system (Electron nativeTheme). */
+:root {
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-accent: #4c7cf0;
+    --color-ink: #f2f2f7;
+    --color-ink-2: #d1d1d6;
+    --color-ink-3: #98989f;
+    --color-hairline: #38383d;
+    --color-sidebar: #2a2a2d;
+    --color-toolbar: #29292c;
+    --color-surface: #1e1e20;
+    --color-surface-2: #242427;
+    --color-surface-3: #171719;
+    --color-line-soft: #2c2c30;
+    --color-line: #38383d;
+    --color-line-strong: #4b4b51;
+    --color-fill: rgb(255 255 255 / 0.07);
+    --color-fill-strong: rgb(255 255 255 / 0.13);
+    --color-track: #3a3a3e;
+    --color-accent-soft: rgb(76 124 240 / 0.14);
+    --color-accent-tint: rgb(76 124 240 / 0.26);
+    --color-accent-line: rgb(76 124 240 / 0.45);
+    --color-accent-ink: #a9bff7;
+    --color-danger: #ff6961;
+    --color-danger-ink: #ff8a80;
+    --color-danger-soft: rgb(255 105 97 / 0.16);
+    --color-danger-line: rgb(255 105 97 / 0.4);
+    --color-success: #5fd38a;
+    --color-success-soft: rgb(95 211 138 / 0.16);
+    --color-success-line: rgb(95 211 138 / 0.4);
+    --color-warning: #f5b25c;
+    --color-warning-soft: rgb(245 178 92 / 0.15);
+  }
 }
 
 html,
@@ -24,7 +89,7 @@ body {
   font-size: 13px;
   line-height: 1.35;
   color: var(--color-ink);
-  background: #fff;
+  background: var(--color-surface);
   -webkit-font-smoothing: antialiased;
   user-select: none;
   cursor: default;
@@ -50,6 +115,17 @@ select {
 dialog.sheet::backdrop {
   background: rgba(30, 30, 36, 0.18);
 }
+@media (prefers-color-scheme: dark) {
+  dialog.sheet::backdrop {
+    background: rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* Windows/Linux: the system caption buttons sit over the toolbar's right end. */
+:root[data-platform='win32'] .toolbar,
+:root[data-platform='linux'] .toolbar {
+  padding-right: 150px;
+}
 dialog.sheet[open] {
   animation: sheet-in 0.18s ease-out;
 }
@@ -68,11 +144,11 @@ dialog.sheet[open] {
 
 /* FullCalendar, styled as a native macOS calendar. */
 .uni-calendar .fc {
-  --fc-border-color: #e5e5ea;
-  --fc-page-bg-color: #fff;
-  --fc-neutral-bg-color: #fafafb;
+  --fc-border-color: var(--color-line);
+  --fc-page-bg-color: var(--color-surface);
+  --fc-neutral-bg-color: var(--color-surface-2);
   --fc-today-bg-color: rgb(47 91 211 / 0.05);
-  --fc-list-event-hover-bg-color: #f2f5fd;
+  --fc-list-event-hover-bg-color: var(--color-accent-soft);
   --fc-now-indicator-color: #d93025;
   --fc-small-font-size: 11px;
   font-size: 12px;
@@ -82,16 +158,16 @@ dialog.sheet[open] {
 }
 .uni-calendar .fc-theme-standard td,
 .uni-calendar .fc-theme-standard th {
-  border-color: #efeff2;
+  border-color: var(--color-line-soft);
 }
 .uni-calendar .fc .fc-col-header-cell {
-  border-bottom-color: #e5e5ea;
+  border-bottom-color: var(--color-line);
 }
 .uni-calendar .fc .fc-col-header-cell-cushion {
   padding: 5px 8px;
   font-size: 11px;
   font-weight: 600;
-  color: #6e6e73;
+  color: var(--color-ink-3);
   text-decoration: none;
 }
 .uni-calendar .fc .fc-daygrid-day-number {
@@ -100,11 +176,11 @@ dialog.sheet[open] {
   border-radius: 10px;
   font-size: 12px;
   font-weight: 500;
-  color: #1d1d1f;
+  color: var(--color-ink);
   text-decoration: none;
 }
 .uni-calendar .fc .fc-day-other .fc-daygrid-day-number {
-  color: #a1a1a6;
+  color: var(--color-ink-3);
 }
 .uni-calendar .fc .fc-day-today .fc-daygrid-day-number {
   background: #d93025;
@@ -112,7 +188,7 @@ dialog.sheet[open] {
 }
 .uni-calendar .fc .fc-day-sat,
 .uni-calendar .fc .fc-day-sun {
-  background: #fafafb;
+  background: var(--color-surface-2);
 }
 .uni-calendar .fc .fc-day-today {
   background: var(--fc-today-bg-color);
@@ -137,18 +213,18 @@ dialog.sheet[open] {
 }
 .uni-calendar .fc .fc-daygrid-more-link {
   font-size: 11px;
-  color: #6e6e73;
+  color: var(--color-ink-3);
 }
 .uni-calendar .fc .fc-timegrid-slot-label-cushion,
 .uni-calendar .fc .fc-timegrid-axis-cushion {
   font-size: 11px;
-  color: #6e6e73;
+  color: var(--color-ink-3);
 }
 .uni-calendar .fc .fc-list-day-cushion {
-  background: #fafafb;
+  background: var(--color-surface-2);
   font-size: 11px;
   font-weight: 600;
-  color: #3a3a3c;
+  color: var(--color-ink-2);
 }
 .uni-calendar .fc .fc-list-day-cushion a {
   color: inherit;
@@ -158,6 +234,6 @@ dialog.sheet[open] {
   border: 0;
 }
 .uni-calendar .fc .fc-list-empty {
-  background: #fff;
-  color: #6e6e73;
+  background: var(--color-surface);
+  color: var(--color-ink-3);
 }

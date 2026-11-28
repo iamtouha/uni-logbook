@@ -71,7 +71,7 @@ export function ExportSheet({
         )
       }
     >
-      <div className="rounded-lg border border-[#e0e0e4]">
+      <div className="rounded-lg border border-line">
         <FormRow
           label="Format"
           hint={

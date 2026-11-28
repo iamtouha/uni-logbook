@@ -29,8 +29,8 @@ export function LetterStatusSelect({ l }: { l: LetterView }) {
         })
       }
       className={cx(
-        'h-[22px] rounded-[5px] border border-[#c9c9ce] bg-white px-1 text-xs',
-        isLetterIn(l.status) && 'border-[#9fd0b0] bg-[#e3f3e8] text-[#1a6b3c]',
+        'h-[22px] rounded-[5px] border border-line-strong bg-surface px-1 text-xs',
+        isLetterIn(l.status) && 'border-success-line bg-success-soft text-success',
       )}
     >
       {LETTER_STATUSES.map((s) => (
@@ -56,7 +56,7 @@ export function RecommendersScreen() {
   const received = letters.filter((l) => isLetterIn(l.status)).length
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-white">
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <ToolbarTitle
           title="Recommenders"
@@ -73,11 +73,11 @@ export function RecommendersScreen() {
           Request Letter…
         </Button>
       </Toolbar>
-      <div className="min-h-0 flex-1 overflow-auto bg-[#f2f2f5]">
+      <div className="min-h-0 flex-1 overflow-auto bg-surface-3">
         {!q.data ? (
           <p className="p-6 text-ink-3">{q.error ?? 'Loading…'}</p>
         ) : people.length === 0 ? (
-          <div className="min-h-full bg-white">
+          <div className="min-h-full bg-surface">
             <Empty title="No recommenders yet">
               Add the people writing your letters, then request a letter for each program. A program
               warns two weeks before its deadline if letters are still missing.
@@ -133,7 +133,7 @@ function Person({
   return (
     <section aria-label={p.name} className="flex flex-col gap-1.5">
       <div className="mx-1 flex items-center gap-2">
-        <span className="flex size-7 items-center justify-center rounded-full bg-[#dfe6fa] text-[11px] font-semibold text-[#1f3f99]">
+        <span className="flex size-7 items-center justify-center rounded-full bg-accent-tint text-[11px] font-semibold text-accent-ink">
           {p.name
             .split(/\s+/)
             .filter((w) => /^\p{Lu}/u.test(w) && !/\.$/.test(w))
@@ -157,14 +157,14 @@ function Person({
           Edit
         </Button>
       </div>
-      <div className="rounded-lg border border-[#e0e0e4] bg-white">
+      <div className="rounded-lg border border-line bg-surface">
         {p.letters.length === 0 ? (
           <p className="m-0 px-3.5 py-2.5 text-xs text-ink-3">No letters requested yet.</p>
         ) : (
           p.letters.map((l) => (
             <div
               key={l.id}
-              className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-1.5 text-xs last:border-b-0"
+              className="flex items-center gap-3 border-b border-line-soft px-3.5 py-1.5 text-xs last:border-b-0"
             >
               <button
                 type="button"

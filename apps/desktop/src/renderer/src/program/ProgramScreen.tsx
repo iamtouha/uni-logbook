@@ -30,7 +30,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
 
   if (!q.data) {
     return (
-      <div className="flex flex-1 flex-col bg-white">
+      <div className="flex flex-1 flex-col bg-surface">
         <Toolbar>
           <IconButton label="Back" onClick={nav.back}>
             <IconBack size={14} />
@@ -46,7 +46,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
   const oneOffCount = d.fields.filter((f) => f.definition.scope !== 'global').length
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-white">
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <IconButton
           label="Back"
@@ -72,7 +72,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
             onChange={(e) =>
               void mutate('programs:update', { id, patch: { stage: e.target.value as Stage } })
             }
-            className="h-6 rounded-md border border-[#c9c9ce] bg-white px-1 text-xs text-ink"
+            className="h-6 rounded-md border border-line-strong bg-surface px-1 text-xs text-ink"
           >
             {STAGES.map((s) => (
               <option key={s} value={s}>
@@ -86,7 +86,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
             href={p.portalUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-[26px] items-center gap-1 rounded-md border border-[#c9c9ce] bg-white px-2.5 text-[13px] text-ink no-underline"
+            className="inline-flex h-[26px] items-center gap-1 rounded-md border border-line-strong bg-surface px-2.5 text-[13px] text-ink no-underline"
           >
             Portal <IconExternal size={11} />
           </a>
@@ -97,7 +97,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
         </IconButton>
       </Toolbar>
 
-      <div className="flex h-10 shrink-0 items-center justify-center border-b border-[#e5e5ea]">
+      <div className="flex h-10 shrink-0 items-center justify-center border-b border-line">
         <Segmented
           label="Program sections"
           value={tab}
@@ -123,7 +123,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto bg-[#f2f2f5]">
+      <div className="min-h-0 flex-1 overflow-auto bg-surface-3">
         {tab === 'overview' ? (
           <Overview key={p.updatedAt} detail={d} />
         ) : tab === 'dates' ? (
@@ -137,7 +137,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
         ) : tab === 'history' ? (
           <History programId={id} />
         ) : (
-          <div className="min-h-full bg-white">
+          <div className="min-h-full bg-surface">
             <Requirements detail={d} onApply={() => setSheet('apply')} />
           </div>
         )}

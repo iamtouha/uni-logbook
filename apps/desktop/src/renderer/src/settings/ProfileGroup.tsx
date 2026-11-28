@@ -129,7 +129,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       aria-label={label}
       title="Remove"
       onClick={onClick}
-      className="inline-flex size-6 items-center justify-center rounded-md text-ink-3 hover:bg-black/5"
+      className="inline-flex size-6 items-center justify-center rounded-md text-ink-3 hover:bg-fill"
     >
       <IconTrash size={13} />
     </button>
@@ -140,7 +140,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       title="Profile"
       actions={
         <>
-          {saved && !dirty && <span className="text-xs text-[#1a6b3c]">Saved</span>}
+          {saved && !dirty && <span className="text-xs text-success">Saved</span>}
           <Button size="sm" variant="primary" disabled={!dirty} onClick={() => void save()}>
             Save Profile
           </Button>

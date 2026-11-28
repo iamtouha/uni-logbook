@@ -89,7 +89,7 @@ function RequirementRow({
   }
 
   return (
-    <div className={cx('border-b border-[#efeff2] last:border-b-0', editing && 'bg-[#f7f9fe]')}>
+    <div className={cx('border-b border-line-soft last:border-b-0', editing && 'bg-accent-soft')}>
       <div className="grid grid-cols-[minmax(170px,1fr)_minmax(200px,1.5fr)_minmax(140px,1fr)_96px_96px_auto] items-start gap-x-2 px-3.5 py-2 text-xs">
         <span className="flex flex-col">
           <span className="text-[13px] font-medium">{d.label}</span>
@@ -211,7 +211,7 @@ function AddFieldBar({ detail }: { detail: ProgramDetail }) {
         onChange={(e) =>
           e.target.value && void mutate('values:attach', { programId, fieldId: e.target.value })
         }
-        className="h-[22px] rounded-[5px] border border-[#c9c9ce] bg-white px-1 text-xs"
+        className="h-[22px] rounded-[5px] border border-line-strong bg-surface px-1 text-xs"
         disabled={candidates.length === 0}
       >
         <option value="">{candidates.length ? 'Add a field…' : 'All fields added'}</option>
@@ -263,13 +263,13 @@ export function Requirements({ detail, onApply }: { detail: ProgramDetail; onApp
 
   return (
     <div className="flex flex-col">
-      <div className="sticky top-0 z-[2] flex flex-wrap items-center gap-2 border-b border-[#e5e5ea] bg-[#fafafb] px-4 py-2 text-xs">
+      <div className="sticky top-0 z-[2] flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-4 py-2 text-xs">
         <span className="text-ink-3">From templates</span>
         {detail.templates.length === 0 && <span className="text-ink-3">none</span>}
         {detail.templates.map((t) => (
           <span
             key={t.template.id}
-            className="inline-flex h-[22px] items-center gap-1.5 rounded-[5px] border border-[#dcdce0] bg-white px-2"
+            className="inline-flex h-[22px] items-center gap-1.5 rounded-[5px] border border-line bg-surface px-2"
           >
             {t.template.name} <span className="text-ink-3">v{t.appliedVersion}</span>
             {t.appliedVersion < t.template.version && (
@@ -284,7 +284,7 @@ export function Requirements({ detail, onApply }: { detail: ProgramDetail; onApp
           </span>
         ))}
         <span className="flex-1" />
-        {pending > 0 && <span className="text-[#8a4b00]">{pending} not verified</span>}
+        {pending > 0 && <span className="text-warning">{pending} not verified</span>}
         <Button size="sm" onClick={onApply}>
           Apply Template…
         </Button>
@@ -303,7 +303,7 @@ export function Requirements({ detail, onApply }: { detail: ProgramDetail; onApp
         </Empty>
       ) : (
         <div>
-          <div className="grid grid-cols-[minmax(170px,1fr)_minmax(200px,1.5fr)_minmax(140px,1fr)_96px_96px_auto] gap-x-2 border-b border-[#dcdce0] bg-[#f7f7f8] px-3.5 py-1 text-[11px] font-semibold text-ink-2">
+          <div className="grid grid-cols-[minmax(170px,1fr)_minmax(200px,1.5fr)_minmax(140px,1fr)_96px_96px_auto] gap-x-2 border-b border-line bg-surface-2 px-3.5 py-1 text-[11px] font-semibold text-ink-2">
             <span>Field</span>
             <span>Value</span>
             <span>Source</span>
@@ -313,7 +313,7 @@ export function Requirements({ detail, onApply }: { detail: ProgramDetail; onApp
           </div>
           {[...groups].map(([group, list]) => (
             <section key={group} aria-label={group}>
-              <h3 className="m-0 border-b border-[#efeff2] px-4 pt-3 pb-1 text-[11px] font-semibold text-ink-3">
+              <h3 className="m-0 border-b border-line-soft px-4 pt-3 pb-1 text-[11px] font-semibold text-ink-3">
                 {group}
               </h3>
               {list.map((f) => (

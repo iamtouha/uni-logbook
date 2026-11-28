@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "npm run dev -w @uni/desktop",
     "build": "npm run build -w @uni/desktop",
+    "package": "npm run mcp:build && npm run build && npm run package -w @uni/desktop",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint . && prettier --check . && npm run typecheck",

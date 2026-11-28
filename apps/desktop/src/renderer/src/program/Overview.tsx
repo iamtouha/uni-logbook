@@ -103,7 +103,7 @@ export function Overview({ detail }: { detail: ProgramDetail }) {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5 px-7 py-5">
       {dirty && (
-        <div className="sticky top-0 z-[2] -mx-1 flex items-center gap-2 rounded-lg border border-[#d3ddf8] bg-[#f2f5fd] px-3 py-2">
+        <div className="sticky top-0 z-[2] -mx-1 flex items-center gap-2 rounded-lg border border-accent-line bg-accent-soft px-3 py-2">
           <span className="flex-1">You have unsaved changes.</span>
           <ErrorText>{error}</ErrorText>
           <Button onClick={() => setDraft(original)}>Revert</Button>
@@ -312,7 +312,7 @@ export function Overview({ detail }: { detail: ProgramDetail }) {
           {detail.checklist.map((c) => (
             <div
               key={c.id}
-              className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0"
+              className="flex items-center gap-3 border-b border-line-soft px-3.5 py-2 last:border-b-0"
             >
               <span className="w-40 text-ink-2">Checklist</span>
               <span className="flex-1">{c.title}</span>
@@ -356,7 +356,7 @@ function Rankings({ detail }: { detail: ProgramDetail }) {
       }
     >
       {detail.rankings.map((r) => (
-        <div key={r.id} className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-1.5">
+        <div key={r.id} className="flex items-center gap-3 border-b border-line-soft px-3.5 py-1.5">
           <span className="w-40 font-medium">
             {r.system} {r.year}
           </span>

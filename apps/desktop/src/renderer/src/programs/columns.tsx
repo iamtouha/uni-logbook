@@ -37,7 +37,7 @@ function StageCell({ p }: { p: ProgramListItem }) {
       onChange={(e) =>
         void mutate('programs:update', { id: p.id, patch: { stage: e.target.value as Stage } })
       }
-      className="h-5 max-w-full rounded border border-transparent bg-transparent text-xs hover:border-[#c9c9ce] focus:border-accent"
+      className="h-5 max-w-full rounded border border-transparent bg-transparent text-xs hover:border-line-strong focus:border-accent"
     >
       {STAGES.map((s) => (
         <option key={s} value={s}>
@@ -156,11 +156,11 @@ export const BUILT_IN: ColumnSpec[] = [
     sortValue: (p) => p.unverified.length,
     render: (p) =>
       p.unverified.length ? (
-        <span title={p.unverified.join(', ')} className="font-semibold text-[#8a4b00]">
+        <span title={p.unverified.join(', ')} className="font-semibold text-warning">
           {p.unverified.length} unverified
         </span>
       ) : Object.keys(p.values).length ? (
-        <span className="font-semibold text-[#1a6b3c]">Verified</span>
+        <span className="font-semibold text-success">Verified</span>
       ) : null,
   },
 ]

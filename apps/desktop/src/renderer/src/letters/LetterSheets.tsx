@@ -121,7 +121,7 @@ export function LetterSheet({
           </>
         }
       >
-        <div className="mb-1 rounded-lg border border-[#e0e0e4]">
+        <div className="mb-1 rounded-lg border border-line">
           {!letter && (
             <>
               <FormRow label="Recommender" htmlFor="letter-who">
@@ -298,7 +298,7 @@ export function RecommenderSheet({
           </>
         }
       >
-        <div className="mb-1 rounded-lg border border-[#e0e0e4]">
+        <div className="mb-1 rounded-lg border border-line">
           <FormRow label="Name" htmlFor="rec-name">
             <TextInput
               id="rec-name"

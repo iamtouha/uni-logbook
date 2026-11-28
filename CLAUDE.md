@@ -11,7 +11,8 @@ Read PLAN.md first; implement one phase at a time and stop at the phase's "Done 
 - Nothing country-, region- or degree-specific is hard-coded: requirements come from user-defined fields and user-saved templates. There are no built-in tiers; a tier is a user `select` field with `show_as_tag` (rendered `tier:high`).
 - Every write records a change_log row (actor ui | mcp | import). MCP write mode defaults to `ask`.
 - Electron: contextIsolation on, sandboxed renderer, zod-validated IPC (`apps/desktop/src/shared/ipc.ts` + `channels.ts` + `main/ipc.ts`), no remote content, external links only http(s).
-- UI is a native macOS-style app (sidebar source list, compact toolbars, tables, inspectors, sheets), not a web page.
+- UI is a native macOS-style app (sidebar source list, compact toolbars, tables, inspectors, sheets), not a web page. It also runs on Windows: no macOS-only paths or chrome outside a platform check; ⌘ shortcuts are Ctrl there.
+- Colours come from theme tokens in `apps/desktop/src/renderer/src/index.css` (light + dark); don't add hard-coded hex colours to class names.
 - Never store passwords. No delete tools in MCP. Soft delete everywhere.
 - Run `npm test && npm run lint` before saying a task is done (lint = ESLint + Prettier check + typecheck); commit after each phase.
 
@@ -23,4 +24,5 @@ Read PLAN.md first; implement one phase at a time and stop at the phase's "Done 
 - `npm run format` — Prettier write.
 - `npm run db:generate` — regenerate migrations after a schema change.
 - `npm run build` — production build of the desktop app into `apps/desktop/out`.
+- `npm run package` — MCP build + desktop build + electron-builder for the current OS (`.dmg` on macOS, NSIS `.exe` on Windows) into `apps/desktop/release`. Locally, `CSC_IDENTITY_AUTO_DISCOVERY=false` skips signing.
 - `npm run mcp:build` — bundle the MCP server into `apps/mcp/dist/index.js`; `npm run mcp:inspect` opens it in the MCP Inspector.

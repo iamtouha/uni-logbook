@@ -113,17 +113,27 @@ export type Saved = { saved: boolean; path?: string }
 /** What a clicked notification asks the window to open. */
 export type Navigation = { programId: string } | { screen: 'mcp' } | null
 
-/** How to connect an MCP client to this database (Settings → MCP). */
-export type McpConfigInfo = {
-  /** Built server entry (apps/mcp/dist/index.js). */
-  serverPath: string
-  /** False until `npm run mcp:build` has been run. */
-  serverBuilt: boolean
-  dbPath: string
+/** One way to launch the MCP server, as a client config. */
+export type McpClientConfig = {
   /** claude_desktop_config.json / .mcp.json snippet. */
   snippet: string
   /** One-line `claude mcp add` command for Claude Code. */
   claudeCodeCommand: string
+}
+
+/** How to connect an MCP client to this database (Settings → MCP). */
+export type McpConfigInfo = {
+  /** Bundled server entry (apps/mcp/dist/index.js, or the copy inside the installed app). */
+  serverPath: string
+  /** False until `npm run mcp:build` has been run (development only). */
+  serverBuilt: boolean
+  dbPath: string
+  /** True in the installed app. */
+  packaged: boolean
+  /** Runs the server with Node 24 (`node`). */
+  node: McpClientConfig
+  /** Runs the server with this app's own binary (ELECTRON_RUN_AS_NODE=1); no Node needed. */
+  app: McpClientConfig
 }
 
 export type LiveCalendarInfo = {
@@ -336,4 +346,6 @@ export type Api = {
   ): Promise<Output<C>>
   /** Called when another process (the MCP server) changed the database. Returns an unsubscribe. */
   onDataChanged(listener: () => void): () => void
+  /** process.platform of the app ('darwin', 'win32', …): shortcut labels and window chrome. */
+  platform: string
 }

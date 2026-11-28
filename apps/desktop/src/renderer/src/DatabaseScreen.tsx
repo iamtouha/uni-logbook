@@ -15,7 +15,7 @@ function formatBytes(n: number): string {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-3 border-b border-[#efeff2] px-3.5 py-2.5 last:border-b-0">
+    <div className="flex items-baseline gap-3 border-b border-line-soft px-3.5 py-2.5 last:border-b-0">
       <span className="w-36 shrink-0 text-ink-2">{label}</span>
       <span className="selectable min-w-0 flex-1 break-all">{children}</span>
     </div>
@@ -32,7 +32,7 @@ function ActionRow({
   children: ReactNode
 }) {
   return (
-    <div className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-2.5 last:border-b-0">
+    <div className="flex items-center gap-3 border-b border-line-soft px-3.5 py-2.5 last:border-b-0">
       <div className="flex min-w-0 flex-1 flex-col">
         <span>{title}</span>
         <span className="text-xs text-ink-3">{hint}</span>
@@ -57,7 +57,7 @@ function RemindersGroup() {
   return (
     <Group
       title="Reminders"
-      actions={error && <span className="text-xs text-[#c0261c]">{error}</span>}
+      actions={error && <span className="text-xs text-danger">{error}</span>}
     >
       <ActionRow
         title="Desktop notifications"
@@ -135,7 +135,7 @@ export function DatabaseScreen() {
     (r.safetyBackup ? ` The data it replaced is saved as ${r.safetyBackup.name}.` : '')
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-white">
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <ToolbarTitle
           title="Database"
@@ -165,8 +165,8 @@ export function DatabaseScreen() {
           {busy === 'backup' ? 'Backing Up…' : 'Back Up Now'}
         </Button>
       </Toolbar>
-      <main className="min-h-0 flex-1 overflow-auto bg-[#f2f2f5] px-7 py-5">
-        {info.error && <p className="text-[#c0261c]">{info.error}</p>}
+      <main className="min-h-0 flex-1 overflow-auto bg-surface-3 px-7 py-5">
+        {info.error && <p className="text-danger">{info.error}</p>}
         {i && (
           <div className="mx-auto flex max-w-3xl flex-col gap-5">
             {notice && (
@@ -174,8 +174,8 @@ export function DatabaseScreen() {
                 role={notice.tone === 'error' ? 'alert' : 'status'}
                 className={
                   notice.tone === 'error'
-                    ? 'm-0 rounded-lg border border-[#f3c4c0] bg-[#fdeaea] px-3.5 py-2 text-[#a1201a]'
-                    : 'm-0 rounded-lg border border-[#c4e3cf] bg-[#e3f3e8] px-3.5 py-2 text-[#1a6b3c]'
+                    ? 'm-0 rounded-lg border border-danger-line bg-danger-soft px-3.5 py-2 text-danger-ink'
+                    : 'm-0 rounded-lg border border-success-line bg-success-soft px-3.5 py-2 text-success'
                 }
               >
                 {notice.text}
@@ -263,7 +263,7 @@ export function DatabaseScreen() {
                 backups.data!.map((b) => (
                   <div
                     key={b.path}
-                    className="flex items-center gap-3 border-b border-[#efeff2] px-3.5 py-1.5 last:border-b-0"
+                    className="flex items-center gap-3 border-b border-line-soft px-3.5 py-1.5 last:border-b-0"
                   >
                     <span className="selectable flex-1 font-mono text-xs">{b.name}</span>
                     {i.launchBackup?.name === b.name && (

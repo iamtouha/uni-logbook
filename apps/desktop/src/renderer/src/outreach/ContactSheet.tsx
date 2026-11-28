@@ -92,7 +92,7 @@ export function ContactSheet({
           </>
         }
       >
-        <div className="mb-1 rounded-lg border border-[#e0e0e4]">
+        <div className="mb-1 rounded-lg border border-line">
           {!contact && candidates.length > 0 && (
             <FormRow label="Contact" htmlFor="contact-pick">
               <Select id="contact-pick" value={pick} onChange={(e) => setPick(e.target.value)}>

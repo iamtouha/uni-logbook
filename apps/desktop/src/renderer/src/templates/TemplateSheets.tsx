@@ -92,13 +92,13 @@ export function ApplyTemplatesSheet({
             Order · a later template wins when two set the same field. Existing values stay unless
             you choose otherwise.
           </span>
-          <div className="overflow-hidden rounded-lg border border-[#e5e5ea]">
+          <div className="overflow-hidden rounded-lg border border-line">
             {stack.map((id, i) => {
               const t = byId.get(id)
               return (
                 <div
                   key={id}
-                  className="flex h-8 items-center gap-2 border-b border-[#efeff2] px-2.5"
+                  className="flex h-8 items-center gap-2 border-b border-line-soft px-2.5"
                 >
                   <span className="w-4 text-ink-3">{i + 1}</span>
                   <span className="flex-1 font-medium">
@@ -124,7 +124,7 @@ export function ApplyTemplatesSheet({
                 </div>
               )
             })}
-            <div className="flex h-8 items-center gap-2 bg-[#fafafb] px-2.5">
+            <div className="flex h-8 items-center gap-2 bg-surface-2 px-2.5">
               <label htmlFor="add-template" className="text-xs text-ink-2">
                 Add
               </label>
@@ -220,7 +220,7 @@ export function SaveTemplateSheet({
       }
     >
       <div className="flex flex-col gap-3 pb-1">
-        <div className="rounded-lg border border-[#e0e0e4]">
+        <div className="rounded-lg border border-line">
           <FormRow label="Name" htmlFor="t-name">
             <TextInput
               id="t-name"

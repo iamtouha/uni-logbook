@@ -139,9 +139,9 @@ export function CalendarScreen() {
       const who = e.program ? ` · ${e.program.university}` : ''
       const mark = `${warning ? '⚠ ' : ''}${e.isEstimated ? '~ ' : ''}`
       const base = {
-        backgroundColor: warning ? '#fdeaea' : `${color}26`,
+        backgroundColor: warning ? 'var(--color-danger-soft)' : `${color}26`,
         borderColor: color,
-        textColor: warning ? '#a1201a' : '#1d1d1f',
+        textColor: warning ? 'var(--color-danger-ink)' : 'var(--color-ink)',
         classNames: cx(
           'uni-event',
           e.timezoneAssumed && 'is-tz-assumed',
@@ -249,10 +249,10 @@ export function CalendarScreen() {
   const setFilter = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }))
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-white">
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <h1 className="m-0 min-w-[150px] text-[15px] font-semibold">{title}</h1>
-        <div className="inline-flex overflow-hidden rounded-md border border-[#c9c9ce] bg-white shadow-[0_.5px_1px_rgba(0,0,0,.06)]">
+        <div className="inline-flex overflow-hidden rounded-md border border-line-strong bg-surface shadow-[0_.5px_1px_rgba(0,0,0,.06)]">
           <IconButton
             label="Previous"
             className="h-6 w-[26px] rounded-none"
@@ -262,7 +262,7 @@ export function CalendarScreen() {
           </IconButton>
           <button
             type="button"
-            className="h-6 border-x border-[#e0e0e4] px-2.5 text-xs"
+            className="h-6 border-x border-line px-2.5 text-xs"
             onClick={() => api()?.today()}
           >
             Today
@@ -301,7 +301,7 @@ export function CalendarScreen() {
         </Button>
       </Toolbar>
 
-      <div className="flex h-[34px] shrink-0 items-center gap-3.5 overflow-x-auto border-b border-[#e5e5ea] px-4 text-xs whitespace-nowrap text-ink-2">
+      <div className="flex h-[34px] shrink-0 items-center gap-3.5 overflow-x-auto border-b border-line px-4 text-xs whitespace-nowrap text-ink-2">
         <FilterSelect
           label="Country"
           value={filters.country}
@@ -356,7 +356,7 @@ export function CalendarScreen() {
             onChange={(v) => setFilter({ fields: { ...filters.fields, [f.key]: v } })}
           />
         ))}
-        <span aria-hidden="true" className="h-4 w-px shrink-0 bg-[#e0e0e4]" />
+        <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line" />
         <label className="inline-flex items-center gap-1.5">
           <input
             type="checkbox"
@@ -558,7 +558,7 @@ function Legend({ colorField, homeTz }: { colorField: FieldDefinition | null; ho
       ).map((k) => ({ label: DATE_KIND_LABELS[k], color: KIND_COLORS[k] }))
   entries.push({ label: '⚠ Overdue follow-up · missing letters', color: WARNING_COLOR })
   return (
-    <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-t border-[#e5e5ea] bg-[#fafafb] px-4 text-[11px] whitespace-nowrap text-ink-2">
+    <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-t border-line bg-surface-2 px-4 text-[11px] whitespace-nowrap text-ink-2">
       {entries.map((e) => (
         <span key={e.label} className="inline-flex items-center gap-1.5">
           <span
@@ -601,7 +601,7 @@ function LiveFeedSheet({ onClose }: { onClose: () => void }) {
     >
       {info ? (
         <div className="flex flex-col gap-3">
-          <div className="rounded-lg border border-[#e0e0e4] px-3.5 py-2.5">
+          <div className="rounded-lg border border-line px-3.5 py-2.5">
             <div className="selectable font-mono text-xs break-all">{info.path}</div>
             <div className="mt-1 text-xs text-ink-3">
               {info.updatedAt

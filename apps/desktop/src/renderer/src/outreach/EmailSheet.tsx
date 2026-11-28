@@ -139,7 +139,7 @@ export function EmailSheet({
           </>
         }
       >
-        <div className="mb-1 rounded-lg border border-[#e0e0e4]">
+        <div className="mb-1 rounded-lg border border-line">
           <FormRow label="To" htmlFor="email-who">
             <Select id="email-who" value={effectiveWho} onChange={(e) => setWho(e.target.value)}>
               <option value="" disabled>
@@ -216,7 +216,7 @@ export function EmailSheet({
             />
           </FormRow>
         </div>
-        <div className="my-3 rounded-lg border border-[#e0e0e4]">
+        <div className="my-3 rounded-lg border border-line">
           <FormRow label="Reply" htmlFor="email-status">
             <span className="flex items-center gap-2">
               <Select
