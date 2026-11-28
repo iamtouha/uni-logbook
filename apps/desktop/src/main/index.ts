@@ -69,7 +69,7 @@ const windowColors = () =>
 
 // Windows: notifications show the app's name and icon only with an AppUserModelId
 // matching the installer's (electron-builder appId).
-if (process.platform === 'win32') app.setAppUserModelId('app.unitracker.desktop')
+if (process.platform === 'win32') app.setAppUserModelId('app.unilogbook.desktop')
 
 function databasePath(): string {
   return process.env.TRACKER_DB?.trim() || join(app.getPath('userData'), 'tracker.db')
@@ -186,7 +186,7 @@ function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: 'Uni Tracker',
+    title: 'Uni Logbook',
     ...windowChrome(),
     backgroundColor: windowColors().background,
     ...(hasAppIcon ? { icon: appIcon } : {}),
@@ -257,7 +257,7 @@ void app.whenReady().then(async () => {
   // The installed app carries the bundled MCP server as an extra resource
   // (electron-builder.yml); development runs use the repo's apps/mcp/dist build.
   const mcpServerPath = app.isPackaged
-    ? join(process.resourcesPath, 'mcp', 'uni-tracker-mcp.mjs')
+    ? join(process.resourcesPath, 'mcp', 'uni-logbook-mcp.mjs')
     : join(app.getAppPath(), '..', 'mcp', 'dist', 'index.js')
 
   // Follow the system appearance: recolour the Windows caption buttons and the
@@ -332,8 +332,8 @@ void app.whenReady().then(async () => {
         if (!on || !Notification.isSupported()) return
         const ready = updater.status().mode === 'install'
         const n = new Notification({
-          title: ready ? `Uni Tracker ${version} is ready` : `Uni Tracker ${version} is available`,
-          body: ready ? 'Restart Uni Tracker to update.' : 'Open Database to download it.',
+          title: ready ? `Uni Logbook ${version} is ready` : `Uni Logbook ${version} is available`,
+          body: ready ? 'Restart Uni Logbook to update.' : 'Open Database to download it.',
         })
         n.on('click', () => focusApp({ screen: 'database' }))
         n.show()
@@ -379,7 +379,7 @@ void app.whenReady().then(async () => {
         if (!Notification.isSupported()) return
         new Notification({
           title: 'Reminders are on',
-          body: 'Uni Tracker will remind you before each date, at the days set on it.',
+          body: 'Uni Logbook will remind you before each date, at the days set on it.',
         }).show()
       },
     },

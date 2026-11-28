@@ -9,8 +9,8 @@
 # latest-mac.yml next to the installers (the release workflow uploads them).
 # macOS installs updates from the .zip, and only into a Developer ID-signed app;
 # unsigned macOS builds just point at the release page.
-appId: app.unitracker.desktop
-productName: Uni Tracker
+appId: app.unilogbook.desktop
+productName: Uni Logbook
 directories:
   output: release
   buildResources: build
@@ -22,7 +22,7 @@ files:
 # clients can run it with the app's own binary (ELECTRON_RUN_AS_NODE=1).
 extraResources:
   - from: ../mcp/dist/index.js
-    to: mcp/uni-tracker-mcp.mjs
+    to: mcp/uni-logbook-mcp.mjs
 # node:sqlite is built in: no native modules to rebuild. Every runtime package
 # is bundled into out/ by electron-vite (package.json has no dependencies), so
 # the app ships no node_modules.
@@ -33,10 +33,10 @@ compression: maximum
 publish:
   provider: github
   owner: iamtouha
-  repo: unimate
+  repo: uni-logbook
 # No spaces in file names: GitHub turns them into dots in release asset names,
 # which would break the URLs in latest*.yml.
-artifactName: Uni-Tracker-${version}-${os}-${arch}.${ext}
+artifactName: Uni-Logbook-${version}-${os}-${arch}.${ext}
 mac:
   category: public.app-category.productivity
   icon: build/icon.icns
@@ -47,7 +47,7 @@ mac:
       arch: [arm64, x64]
   hardenedRuntime: true
 dmg:
-  artifactName: Uni-Tracker-${version}-mac-${arch}.${ext}
+  artifactName: Uni-Logbook-${version}-mac-${arch}.${ext}
 win:
   icon: build/icon.ico
   target:
@@ -57,5 +57,5 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  artifactName: Uni-Tracker-${version}-win-${arch}-setup.${ext}
-  shortcutName: Uni Tracker
+  artifactName: Uni-Logbook-${version}-win-${arch}-setup.${ext}
+  shortcutName: Uni Logbook

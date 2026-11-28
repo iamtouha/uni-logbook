@@ -349,7 +349,7 @@ export const PushTemplate = z.strictObject({
   decisions: z.record(Id, z.record(FieldKey, Decision)).default({}),
 })
 
-export const TEMPLATE_FILE_FORMAT = 'uni-tracker-template'
+export const TEMPLATE_FILE_FORMAT = 'uni-logbook-template'
 
 export const TemplateFile = z.object({
   format: z.literal(TEMPLATE_FILE_FORMAT),

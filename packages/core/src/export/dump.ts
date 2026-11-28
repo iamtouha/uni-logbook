@@ -4,7 +4,7 @@ import type { Tracker } from '../db/open.ts'
 import { TABLE_NAMES } from '../db/schema.ts'
 import { nowIso, type Clock } from '../dates.ts'
 
-export const DUMP_FORMAT = 'uni-tracker-dump'
+export const DUMP_FORMAT = 'uni-logbook-dump'
 
 export type DatabaseDump = {
   format: typeof DUMP_FORMAT

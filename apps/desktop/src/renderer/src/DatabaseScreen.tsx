@@ -98,7 +98,7 @@ function RemindersGroup() {
       </ActionRow>
       <ActionRow
         title="Open at login"
-        hint="Starts Uni Tracker when you log in, so reminders arrive even if you forgot to open it."
+        hint="Starts Uni Logbook when you log in, so reminders arrive even if you forgot to open it."
       >
         <input
           type="checkbox"
@@ -144,7 +144,7 @@ function updateHint(s: UpdateStatus): string {
     case 'checking':
       return 'Checking for updates…'
     case 'none':
-      return 'Uni Tracker is up to date.'
+      return 'Uni Logbook is up to date.'
     case 'available':
       return `Version ${s.version} is available. This copy can’t update itself (it isn’t signed with an Apple Developer ID): download it and replace the app.`
     case 'downloading':

@@ -339,7 +339,7 @@ export function AttachSheet({
           </div>
         ) : (
           <p className="m-0 text-ink-2">
-            Copies files from your disk into Uni Tracker and attaches them
+            Copies files from your disk into Uni Logbook and attaches them
             {item ? ` to “${item.title}”` : ' to this program'}. You can also drop files on the
             program’s Files tab.
           </p>

@@ -20,7 +20,7 @@ export function safeName(name: string): string {
 async function tempCopy(ctx: Ctx, id: string): Promise<string> {
   const f = await core.getFile(ctx, id)
   const src = await core.filePath(ctx, id)
-  const dir = join(tmpdir(), 'Uni Tracker', f.id)
+  const dir = join(tmpdir(), 'Uni Logbook', f.id)
   await mkdir(dir, { recursive: true })
   const dest = join(dir, safeName(f.name))
   await copyFile(src, dest)

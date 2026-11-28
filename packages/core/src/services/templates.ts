@@ -578,7 +578,7 @@ export async function importTemplate(ctx: Ctx, raw: unknown): Promise<ImportResu
   const r = TemplateFile.safeParse(raw)
   if (!r.success) {
     throw new CoreError(
-      `Not a Uni Tracker template file: ${r.error.issues[0]?.message ?? 'invalid'}`,
+      `Not a Uni Logbook template file: ${r.error.issues[0]?.message ?? 'invalid'}`,
     )
   }
   return write(ctx, () => importInner(ctx, r.data, true))

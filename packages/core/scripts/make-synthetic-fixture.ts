@@ -120,7 +120,7 @@ export const ROWS: (Cell[] | null)[] = [
 
 export async function writeSyntheticFixture(path: string): Promise<void> {
   const wb = new ExcelJS.Workbook()
-  wb.creator = 'Uni Tracker synthetic fixture'
+  wb.creator = 'Uni Logbook synthetic fixture'
   const ws = wb.addWorksheet('Applications')
   ws.addRow([...HEADERS])
   ROWS.forEach((cells, i) => {

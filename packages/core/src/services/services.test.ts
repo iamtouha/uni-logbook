@@ -350,7 +350,7 @@ describe('template files and the starter', () => {
       other.close()
     }
     await expect(importTemplate(ctx, { hello: 'world' })).rejects.toThrow(
-      /Not a Uni Tracker template/,
+      /Not a Uni Logbook template/,
     )
   })
 

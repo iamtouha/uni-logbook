@@ -24,7 +24,7 @@ export function createLiveCalendar(
   async function write() {
     const events = await load()
     const tmp = `${path}.tmp`
-    writeFileSync(tmp, eventsToIcs(events, { name: 'Uni Tracker', now: new Date() }), 'utf8')
+    writeFileSync(tmp, eventsToIcs(events, { name: 'Uni Logbook', now: new Date() }), 'utf8')
     renameSync(tmp, path)
     count = events.length
   }

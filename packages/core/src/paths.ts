@@ -1,12 +1,12 @@
 import { homedir } from 'node:os'
 import { dirname, join, posix, win32 } from 'node:path'
 
-export const APP_DIR_NAME = 'Uni Tracker'
+export const APP_DIR_NAME = 'Uni Logbook'
 
 /**
  * Electron's app.getPath('userData') for this app, per platform:
- * macOS ~/Library/Application Support/Uni Tracker, Windows %APPDATA%\Uni Tracker,
- * Linux $XDG_CONFIG_HOME (or ~/.config)/Uni Tracker.
+ * macOS ~/Library/Application Support/Uni Logbook, Windows %APPDATA%\Uni Logbook,
+ * Linux $XDG_CONFIG_HOME (or ~/.config)/Uni Logbook.
  */
 export function appDataDir(
   env: Record<string, string | undefined> = process.env,

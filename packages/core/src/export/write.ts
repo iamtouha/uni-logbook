@@ -16,7 +16,7 @@ export function sheetName(name: string): string {
 
 export async function tableToXlsx(table: ExportTable): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook()
-  wb.creator = 'Uni Tracker'
+  wb.creator = 'Uni Logbook'
   const ws = wb.addWorksheet(sheetName(table.name), { views: [{ state: 'frozen', ySplit: 1 }] })
   ws.addRow(table.headers).font = { bold: true }
   for (const cells of table.rows) {

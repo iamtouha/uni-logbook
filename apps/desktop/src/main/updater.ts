@@ -4,7 +4,7 @@ import { autoUpdater } from 'electron-updater'
 import type { UpdateMode, UpdateStatus } from '../shared/ipc.ts'
 
 /** Where releases are published (electron-builder.yml `publish`). */
-const RELEASES_URL = 'https://github.com/iamtouha/unimate/releases'
+const RELEASES_URL = 'https://github.com/iamtouha/uni-logbook/releases'
 /** First check shortly after launch, then every few hours while the app runs. */
 const FIRST_CHECK_MS = 10_000
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
