@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Unimate app icon, 16px and 32px variant: the three progress bars merge into one block so they don't blur. -->
+  <g transform="translate(100 100) scale(2)">
+    <rect x="0" y="0" width="412" height="412" rx="92" fill="#1B1A17" />
+    <path d="M152 80 H260 A24 24 0 0 1 284 104 V332 L206 282 L128 332 V104 A24 24 0 0 1 152 80 Z" fill="#F3EAD8" />
+    <rect x="160" y="122" width="92" height="72" rx="20" fill="#E4572E" />
+  </g>
+</svg>

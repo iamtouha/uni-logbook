@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "start": "electron-vite preview"
+    "start": "electron-vite preview",
+    "icons": "sh build/make-icons.sh"
   },
   "dependencies": {
     "@tanstack/react-table": "^9.3.1",
