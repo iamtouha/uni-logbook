@@ -42,7 +42,7 @@ npm run mcp:inspect
 npm run package
 ```
 
-Builds the MCP server, the desktop app and the installer for the current OS into `apps/desktop/release`: a `.dmg` for Apple silicon (arm64) on macOS, an NSIS `-setup.exe` on Windows. Locally, `CSC_IDENTITY_AUTO_DISCOVERY=false` skips signing.
+Builds the MCP server, the desktop app and the installer for the current OS into `apps/desktop/release`: a `.dmg` for Apple silicon (arm64) on macOS, an NSIS `-setup.exe` on Windows. Without a Developer ID certificate (`CSC_LINK` or `CSC_NAME`) the macOS app is ad-hoc signed (`apps/desktop/electron-builder.config.cjs`); locally, `CSC_IDENTITY_AUTO_DISCOVERY=false` stops electron-builder searching the keychain.
 
 ## Data
 
@@ -61,7 +61,7 @@ Push a `v*` tag to build the installers on GitHub Actions and attach them to a G
 | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | macOS notarization (all three needed)                              |
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`                     | Windows code-signing certificate (.pfx) and its password           |
 
-Without them the builds are unsigned. Unsigned macOS builds cannot install updates in the app; they only link to the release page.
+Without them the Windows build is unsigned and the macOS build is ad-hoc signed. Ad-hoc macOS builds cannot install updates in the app; they only link to the release page.
 
 ## License
 

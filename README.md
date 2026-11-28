@@ -26,7 +26,7 @@ There is no build for Intel Macs.
 1. Open the `.dmg` and drag **Uni Logbook** into **Applications**.
 2. Open it from Applications.
 
-If macOS says the app cannot be opened or is damaged, the build is unsigned. Right-click the app and choose **Open**, or run:
+Release builds are not notarized by Apple, so the first launch is blocked with "Apple could not verify…". Choose **Done**, open **System Settings → Privacy & Security**, and click **Open Anyway** next to Uni Logbook. Or run:
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/Uni Logbook.app"

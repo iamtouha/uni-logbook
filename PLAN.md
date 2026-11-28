@@ -400,7 +400,7 @@ Push a `v*` tag (e.g. `git tag v0.2.0 && git push origin v0.2.0`): `.github/work
 | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Notarization (all three needed) |
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | Windows code-signing certificate (.pfx) and its password |
 
-Unsigned macOS builds are blocked by Gatekeeper after download ("damaged" / "unidentified developer"): right-click → Open, or `xattr -dr com.apple.quarantine "/Applications/Uni Logbook.app"`. Unsigned Windows installers show a SmartScreen warning ("More info" → "Run anyway").
+Without a Developer ID certificate the macOS app is ad-hoc signed (`apps/desktop/electron-builder.config.cjs`); a fully unsigned bundle has only Electron's linker signature, which Gatekeeper reports as "damaged" with no way to open it. Ad-hoc builds are blocked once after download ("Apple could not verify…"): System Settings → Privacy & Security → Open Anyway, or `xattr -dr com.apple.quarantine "/Applications/Uni Logbook.app"`. Unsigned Windows installers show a SmartScreen warning ("More info" → "Run anyway").
 
 ---
 

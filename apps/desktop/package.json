@@ -1,7 +1,7 @@
 {
   "name": "@uni/desktop",
   "productName": "Uni Logbook",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "PolyForm-Noncommercial-1.0.0",
   "private": true,
   "description": "Uni Application Tracker desktop app",
@@ -11,7 +11,7 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "icons": "sh build/make-icons.sh",
-    "package": "electron-builder --publish never && node build/compress-dmg.mts"
+    "package": "electron-builder --config electron-builder.config.cjs --publish never && node build/compress-dmg.mts"
   },
   "devDependencies": {
     "@fullcalendar/core": "~6.1.22",
