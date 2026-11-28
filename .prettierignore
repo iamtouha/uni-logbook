@@ -6,3 +6,4 @@ coverage
 package-lock.json
 packages/core/migrations
 PLAN.md
+LICENSE.md

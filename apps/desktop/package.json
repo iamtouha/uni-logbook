@@ -2,6 +2,7 @@
   "name": "@uni/desktop",
   "productName": "Uni Tracker",
   "version": "0.1.0",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "private": true,
   "description": "Uni Application Tracker desktop app",
   "main": "./out/main/index.js",

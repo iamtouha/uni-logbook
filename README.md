@@ -45,3 +45,7 @@ Push a `v*` tag to build the installers on GitHub Actions and attach them to a G
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`                     | Windows code-signing certificate (.pfx) and its password           |
 
 Without them the builds are unsigned. macOS then blocks the downloaded app: right-click it and choose Open, or run `xattr -dr com.apple.quarantine "/Applications/Uni Tracker.app"`. Windows SmartScreen warns: choose "More info", then "Run anyway".
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, copy, change and share Uni Tracker for any noncommercial purpose: personal use, study, research, and use by charities, schools and public bodies. Commercial use (selling it, bundling it in a paid product or service, or using it inside a business) needs a separate commercial licence with a royalty; open an issue on this repository to ask for one.
