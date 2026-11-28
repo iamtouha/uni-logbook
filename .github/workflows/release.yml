@@ -3,6 +3,9 @@ name: Release
 # Push a tag like v0.2.0 to build the macOS .dmg files and the Windows installer
 # and attach them to a GitHub Release. Signing and notarization run only when
 # the secrets below are set; without them the builds are unsigned.
+# The latest*.yml, .zip and .blockmap files feed in-app updates. Windows updates
+# install unsigned; macOS installs updates only with CSC_LINK (Developer ID) set,
+# otherwise the app shows a notice that opens the release page.
 on:
   push:
     tags: ['v*']
@@ -61,7 +64,10 @@ jobs:
           if-no-files-found: error
           path: |
             apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
             apps/desktop/release/*-setup.exe
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest*.yml
 
   release:
     needs: build

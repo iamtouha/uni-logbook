@@ -23,6 +23,7 @@ import {
   type Output,
   type ReminderSettings,
   type RestoreSummary,
+  type UpdateStatus,
 } from '../shared/ipc.ts'
 import { openFile, quickLook, revealFile, safeName, thumbnail } from './files.ts'
 import { cvPdf } from './pdf.ts'
@@ -50,6 +51,12 @@ export type IpcContext = {
       openAtLogin?: boolean
     }) => Promise<ReminderSettings>
     test: () => void
+  }
+  updates: {
+    status: () => UpdateStatus
+    check: () => Promise<void>
+    install: () => void
+    setAutoCheck: (on: boolean) => Promise<UpdateStatus>
   }
   /** Screen a clicked notification asked to open, cleared once read. */
   takeNavigation: () => Navigation
@@ -337,6 +344,10 @@ export function registerIpc(ctx: IpcContext): void {
     'reminders:getSettings': () => ctx.reminders.get(),
     'reminders:setSettings': (patch) => ctx.reminders.set(patch),
     'reminders:test': () => ctx.reminders.test(),
+    'updates:status': () => ctx.updates.status(),
+    'updates:check': () => ctx.updates.check(),
+    'updates:install': () => ctx.updates.install(),
+    'updates:setSettings': ({ autoCheck }) => ctx.updates.setAutoCheck(autoCheck),
 
     'contacts:list': () => core.listContacts(ui()),
     'contacts:create': (input) => core.createContact(ui(), input),

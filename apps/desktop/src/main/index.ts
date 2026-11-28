@@ -33,7 +33,7 @@ import {
   type Digest,
   type DueReminder,
 } from '@uni/core'
-import { DATA_CHANGED_EVENT } from '../shared/channels.ts'
+import { DATA_CHANGED_EVENT, UPDATE_STATUS_EVENT } from '../shared/channels.ts'
 import type { Navigation, ReminderSettings } from '../shared/ipc.ts'
 import { watchExternalChanges } from './externalChanges.ts'
 import { registerIpc, type DbHolder } from './ipc.ts'
@@ -41,6 +41,7 @@ import { mcpConfig } from './mcpConfig.ts'
 import { createLiveCalendar } from './liveCalendar.ts'
 import { createExportRunner } from './pdf.ts'
 import { createReminderScheduler, type FiredStore } from './reminders.ts'
+import { createUpdater, macDeveloperIdSigned, updateMode } from './updater.ts'
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
 const rendererFile = join(__dirname, '../renderer/index.html')
@@ -53,6 +54,8 @@ let holder: DbHolder | null = null
 let mainWindow: BrowserWindow | null = null
 /** Screen a clicked notification wants opened; the renderer collects it on focus. */
 let pendingNavigation: Navigation = null
+/** Database setting: check GitHub Releases for updates (default on). */
+const UPDATES_AUTO_CHECK_SETTING = 'updates_auto_check'
 /** More reminders than this at once become one summary notification. */
 const MAX_SEPARATE_NOTIFICATIONS = 3
 const isMac = process.platform === 'darwin'
@@ -307,6 +310,38 @@ void app.whenReady().then(async () => {
     },
   )
 
+  // In-app updates from GitHub Releases (see updater.ts for the per-OS modes).
+  const updater = createUpdater({
+    mode: (isMac && app.isPackaged
+      ? macDeveloperIdSigned(process.execPath)
+      : Promise.resolve(false)
+    ).then((signed) =>
+      updateMode({
+        packaged: app.isPackaged,
+        platform: process.platform,
+        macDeveloperIdSigned: signed,
+      }),
+    ),
+    currentVersion: app.getVersion(),
+    autoCheck: (await getSetting<boolean>(ui(), UPDATES_AUTO_CHECK_SETTING)) !== false,
+    onStatus: (s) => {
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send(UPDATE_STATUS_EVENT, s)
+    },
+    onNewVersion: (version) => {
+      void notificationsEnabled().then((on) => {
+        if (!on || !Notification.isSupported()) return
+        const ready = updater.status().mode === 'install'
+        const n = new Notification({
+          title: ready ? `Uni Tracker ${version} is ready` : `Uni Tracker ${version} is available`,
+          body: ready ? 'Restart Uni Tracker to update.' : 'Open Database to download it.',
+        })
+        n.on('click', () => focusApp({ screen: 'database' }))
+        n.show()
+      })
+    },
+    openExternal: openExternalSafe,
+  })
+
   registerIpc({
     db: holder,
     dbPath,
@@ -348,6 +383,16 @@ void app.whenReady().then(async () => {
         }).show()
       },
     },
+    updates: {
+      status: updater.status,
+      check: updater.check,
+      install: updater.install,
+      setAutoCheck: async (on) => {
+        await setSetting(ui(), UPDATES_AUTO_CHECK_SETTING, on)
+        updater.setAutoCheck(on)
+        return updater.status()
+      },
+    },
     runExports: () => exportRunner.run(),
     takeNavigation: () => {
       const n = pendingNavigation
@@ -362,6 +407,7 @@ void app.whenReady().then(async () => {
   void exportRunner.run()
   app.on('will-quit', () => {
     scheduler.stop()
+    updater.stop()
     liveCalendar.stop()
     external.stop()
   })

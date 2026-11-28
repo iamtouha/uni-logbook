@@ -153,7 +153,7 @@ export type RestoreSummary = {
 export type Saved = { saved: boolean; path?: string }
 
 /** What a clicked notification asks the window to open. */
-export type Navigation = { programId: string } | { screen: 'mcp' | 'digest' } | null
+export type Navigation = { programId: string } | { screen: 'mcp' | 'digest' | 'database' } | null
 
 /** One way to launch the MCP server, as a client config. */
 export type McpClientConfig = {
@@ -184,6 +184,22 @@ export type LiveCalendarInfo = {
   /** Last time it was written, or null before the first write. */
   updatedAt: string | null
   events: number
+}
+
+/** install: downloads and installs in the app. notify: only links to the release. off: development. */
+export type UpdateMode = 'off' | 'install' | 'notify'
+
+export type UpdateStatus = {
+  mode: UpdateMode
+  state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'
+  currentVersion: string
+  /** The newer version, once one is found. */
+  version?: string
+  /** Download progress, 0–100. */
+  percent?: number
+  error?: string
+  /** Checks at launch and every few hours. */
+  autoCheck: boolean
 }
 
 export type ReminderSettings = {
@@ -330,6 +346,11 @@ export const contract = {
     }),
   ),
   /** Shows a sample notification. */
+  'updates:status': ch<UpdateStatus>()(none),
+  'updates:check': ch<void>()(none),
+  /** Restarts into a downloaded update, or opens the release page (notify mode). */
+  'updates:install': ch<void>()(none),
+  'updates:setSettings': ch<UpdateStatus>()(z.strictObject({ autoCheck: z.boolean() })),
   'reminders:test': ch<void>()(none),
 
   'contacts:list': ch<ContactView[]>()(none),
@@ -468,6 +489,8 @@ export type Api = {
   ): Promise<Output<C>>
   /** Called when another process (the MCP server) changed the database. Returns an unsubscribe. */
   onDataChanged(listener: () => void): () => void
+  /** Called when the in-app update status changes. Returns an unsubscribe. */
+  onUpdateStatus(listener: (status: UpdateStatus) => void): () => void
   /** process.platform of the app ('darwin', 'win32', …): shortcut labels and window chrome. */
   platform: string
   /** Path on disk of a file dropped on the window (for files:addPaths). */
