@@ -3,10 +3,12 @@
 // fired and hands due reminders to `notify`. No Electron imports, so it runs
 // under Vitest with a fake clock.
 import {
+  digestMoment,
   dueReminders,
   pruneFiredReminders,
   systemClock,
   type Clock,
+  type Digest,
   type DueReminder,
   type EventView,
 } from '@uni/core'
@@ -21,6 +23,12 @@ export type SchedulerDeps = {
   notify: (due: DueReminder[]) => void
   store: FiredStore
   clock?: Clock
+  /** The morning digest: one notification a day after 09:00 home time, when not empty. */
+  digest?: {
+    enabled: () => Promise<boolean>
+    load: () => Promise<Digest>
+    notify: (d: Digest) => void
+  }
   /** How often to check; default one minute. */
   intervalMs?: number
 }
@@ -42,12 +50,24 @@ export function createReminderScheduler(deps: SchedulerDeps): ReminderScheduler 
     const src = await deps.load()
     if (!src.enabled) return []
     const now = clock()
+    await checkDigest(src.homeTimezone, now)
     const due = dueReminders(src.events, src.homeTimezone, now, fired)
     if (due.length === 0) return []
     for (const d of due) fired.add(d.key)
     deps.store.save(pruneFiredReminders(fired, now))
     deps.notify(due)
     return due
+  }
+
+  // Once a day: marked fired even when empty, so a quiet morning stays quiet.
+  async function checkDigest(homeTz: string, now: Date): Promise<void> {
+    if (!deps.digest) return
+    const m = digestMoment(homeTz, now)
+    if (now < m.at || fired.has(m.key) || !(await deps.digest.enabled())) return
+    const d = await deps.digest.load()
+    fired.add(m.key)
+    deps.store.save(pruneFiredReminders(fired, now))
+    if (!d.isEmpty) deps.digest.notify(d)
   }
 
   // One check at a time: a data change can trigger a tick during the interval's.

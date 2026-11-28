@@ -7,7 +7,10 @@ import { todayIn } from '../dates.ts'
 import { DATE_EVENT_KINDS, DEGREE_LEVELS, STAGES, type FieldType } from '../enums.ts'
 import { contact, outreach, program } from '../db/schema.ts'
 import type { EventView, FieldDefinition, ProgramListItem } from '../shared/model.ts'
-import { FieldKey, Id, type FieldFilter } from '../shared/schemas.ts'
+import { DigestInput, ExpenseFilter, FieldKey, Id, type FieldFilter } from '../shared/schemas.ts'
+import { digestMarkdown } from '../shared/digest.ts'
+import { digest } from '../services/digest.ts'
+import { getSpendingSettings, listExpenses, spendingSummary } from '../services/spending.ts'
 import { CoreError, db, type Ctx } from '../services/context.ts'
 import { eventViews, dashboard } from '../services/events.ts'
 import { listFieldDefinitions } from '../services/fields.ts'
@@ -473,6 +476,74 @@ export const READ_OPS = {
         testScores: p.testScores,
         gpas: p.gpas,
         degreesHeld: p.degreesHeld,
+      }
+    },
+  }),
+
+  list_expenses: op({
+    description:
+      'Fees and costs (planned or paid), each in its own currency with homeAmount converted by my own rates (null when there is no rate). Filter by programId or status.',
+    input: ExpenseFilter,
+    run: async (ctx, i) =>
+      (await listExpenses(ctx, i)).map((x) => ({
+        id: x.id,
+        label: x.label,
+        category: x.category,
+        amount: x.amount,
+        currency: x.currency,
+        homeAmount: x.homeAmount,
+        status: x.status,
+        dueDate: x.dueDate,
+        paidOn: x.paidOn,
+        overdue: x.overdue,
+        programId: x.programId,
+        program: x.program ? `${x.program.university} — ${x.program.programName}` : null,
+        url: x.url,
+        note: x.note,
+      })),
+  }),
+
+  spending_summary: op({
+    description:
+      'Spending totals in my home currency (paid, planned, budget, remaining, by category and program), amounts with no exchange rate by currency, plus my categories and rates.',
+    input: z.strictObject({ programId: Id.optional() }),
+    run: async (ctx, i) => {
+      const [s, settings] = await Promise.all([spendingSummary(ctx, i), getSpendingSettings(ctx)])
+      return {
+        ...s,
+        byProgram: s.byProgram.map((p) => ({
+          programId: p.program?.id ?? null,
+          program: p.program ? `${p.program.university} — ${p.program.programName}` : null,
+          paid: p.paid,
+          planned: p.planned,
+        })),
+        categories: settings.categories,
+        rates: settings.rates,
+      }
+    },
+  }),
+
+  get_digest: op({
+    description:
+      "Today's digest as markdown: dates due today and in the next N days (default 7), overdue payments and follow-ups, missing letters, MCP changes waiting.",
+    input: DigestInput,
+    run: async (ctx, i) => {
+      const d = await digest(ctx, i)
+      return {
+        today: d.today,
+        homeTimezone: d.homeTimezone,
+        days: d.days,
+        isEmpty: d.isEmpty,
+        counts: {
+          dueToday: d.dueToday.length,
+          upcoming: d.upcoming.length,
+          overduePayments: d.overduePayments.length,
+          overdueFollowUps: d.overdueFollowUps.length,
+          missingLetters: d.missingLetters.length,
+          pendingChanges: d.pendingChanges,
+          unverifiedDates: d.unverifiedDates,
+        },
+        markdown: digestMarkdown(d),
       }
     },
   }),

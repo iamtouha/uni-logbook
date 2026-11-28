@@ -17,6 +17,7 @@ export const DATE_KIND_LABELS: Record<DateEventKind, string> = {
   decision_expected: 'Decision expected',
   offer_response: 'Offer response',
   follow_up: 'Follow-up',
+  payment_due: 'Payment due',
   custom: 'Custom',
 }
 

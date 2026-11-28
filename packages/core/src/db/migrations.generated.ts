@@ -14,4 +14,8 @@ export const migrations: readonly BundledMigration[] = [
     tag: '0002_elite_goblin_queen',
     sql: "CREATE TABLE `pending_change` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`deleted_at` text,\n\t`requested_at` text NOT NULL,\n\t`client_name` text,\n\t`session_id` text,\n\t`tool` text NOT NULL,\n\t`input` text NOT NULL,\n\t`summary` text NOT NULL,\n\t`status` text DEFAULT 'pending' NOT NULL,\n\t`decided_at` text,\n\t`result` text,\n\t`error` text\n);\n--> statement-breakpoint\nCREATE INDEX `pending_change_status_idx` ON `pending_change` (`status`,`requested_at`);--> statement-breakpoint\nALTER TABLE `change_log` ADD `batch_id` text;--> statement-breakpoint\nCREATE INDEX `change_log_batch_idx` ON `change_log` (`batch_id`);",
   },
+  {
+    tag: '0003_mixed_living_lightning',
+    sql: "CREATE TABLE `expense` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`deleted_at` text,\n\t`program_id` text,\n\t`category` text NOT NULL,\n\t`label` text NOT NULL,\n\t`amount` real NOT NULL,\n\t`currency` text NOT NULL,\n\t`status` text DEFAULT 'planned' NOT NULL,\n\t`due_date` text,\n\t`paid_on` text,\n\t`url` text,\n\t`note` text,\n\tFOREIGN KEY (`program_id`) REFERENCES `program`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE INDEX `expense_program_idx` ON `expense` (`program_id`);--> statement-breakpoint\nALTER TABLE `date_event` ADD `expense_id` text REFERENCES expense(id);--> statement-breakpoint\nCREATE INDEX `date_event_expense_idx` ON `date_event` (`expense_id`);",
+  },
 ]

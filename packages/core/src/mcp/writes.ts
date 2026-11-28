@@ -16,6 +16,8 @@ import {
   ContactInput,
   DateEventCreate,
   DateEventPatch,
+  ExpenseCreate,
+  ExpenseUpdate,
   FieldDefinitionInput,
   FieldKey,
   HttpUrl,
@@ -33,6 +35,8 @@ import { defineField, fieldByKey, setFieldValue } from '../services/fields.ts'
 import { createLetterRequest, createRecommender, updateLetterRequest } from '../services/letters.ts'
 import { createContact, logOutreach, updateOutreach } from '../services/outreach.ts'
 import { createProgram, requireProgram, updateProgram } from '../services/programs.ts'
+import { createExpense, requireExpense, updateExpense } from '../services/spending.ts'
+import { formatMoney } from '../shared/spending.ts'
 import { homeTimezone } from '../services/settings.ts'
 import {
   applyTemplates,
@@ -439,6 +443,33 @@ export const WRITE_OPS = {
     run: async (ctx, i) => {
       const row = await updateChecklistItem(ctx, { id: i.itemId, patch: { status: i.status } })
       return { itemId: row.id, status: row.status }
+    },
+  }),
+
+  add_expense: op({
+    description:
+      'Record a fee or cost (application fee, test, courier, visa…) in its own currency, planned (default) or paid. Use a category from spending_summary.categories. A planned expense with dueDate shows as a "Payment due" date with reminders.',
+    input: ExpenseCreate,
+    summary: async (ctx, i) =>
+      `Add ${i.status === 'paid' ? 'paid' : 'planned'} ${i.category.toLowerCase()} “${i.label}” ${formatMoney(i.amount, i.currency)}${i.programId ? ` for ${await programName(ctx, i.programId)}` : ''}`,
+    run: async (ctx, i) => {
+      const x = await createExpense(ctx, i)
+      return { expenseId: x.id, status: x.status, dueDate: x.dueDate, paidOn: x.paidOn }
+    },
+  }),
+
+  update_expense: op({
+    description:
+      'Change an expense: e.g. { id, patch: { status: "paid", paidOn: "YYYY-MM-DD" } } when I have paid it (paidOn defaults to today), or a new amount or dueDate.',
+    input: ExpenseUpdate,
+    summary: async (ctx, { id, patch }) => {
+      const x = await requireExpense(ctx, id)
+      const what = patch.status === 'paid' ? 'mark paid' : Object.keys(patch).join(', ')
+      return `Update expense “${x.label}”: ${what}`
+    },
+    run: async (ctx, i) => {
+      const x = await updateExpense(ctx, i)
+      return { expenseId: x.id, status: x.status, dueDate: x.dueDate, paidOn: x.paidOn }
     },
   }),
 

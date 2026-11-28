@@ -1,15 +1,25 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 
 export type ProgramTab =
-  'overview' | 'requirements' | 'dates' | 'people' | 'letters' | 'checklist' | 'history'
+  | 'overview'
+  | 'requirements'
+  | 'dates'
+  | 'people'
+  | 'letters'
+  | 'checklist'
+  | 'spending'
+  | 'history'
 export type LibraryTab = 'templates' | 'fields'
 
 export type Route =
   | { name: 'dashboard' }
+  | { name: 'digest' }
   | { name: 'calendar' }
   | { name: 'programs'; viewId?: string }
   | { name: 'outreach'; outreachId?: string }
   | { name: 'recommenders' }
+  /** `add` opens the Add Expense sheet (from the command palette). */
+  | { name: 'spending'; add?: boolean }
   | { name: 'program'; id: string; tab?: ProgramTab }
   | { name: 'library'; tab?: LibraryTab; templateId?: string }
   | { name: 'mcp' }

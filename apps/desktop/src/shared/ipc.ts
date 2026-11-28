@@ -23,6 +23,13 @@ import {
   DashboardInput,
   DateEventCreate,
   DateEventUpdate,
+  DigestInput,
+  ExpenseCreate,
+  ExpenseFilter,
+  ExpenseUpdate,
+  MarkExpensePaid,
+  SpendingSettingsUpdate,
+  SpendingSummaryInput,
   RescheduleDateEvent,
   FieldDefinitionInput,
   FieldDefinitionUpdate,
@@ -57,6 +64,11 @@ import {
   type Recommender,
   type RecommenderView,
   type Dashboard,
+  type Digest,
+  type Expense,
+  type ExpenseView,
+  type SpendingSettings,
+  type SpendingSummary,
   type DateEvent,
   type ProgramDates,
   type FieldDefinition,
@@ -111,7 +123,7 @@ export type RestoreSummary = {
 export type Saved = { saved: boolean; path?: string }
 
 /** What a clicked notification asks the window to open. */
-export type Navigation = { programId: string } | { screen: 'mcp' } | null
+export type Navigation = { programId: string } | { screen: 'mcp' | 'digest' } | null
 
 /** One way to launch the MCP server, as a client config. */
 export type McpClientConfig = {
@@ -146,6 +158,8 @@ export type LiveCalendarInfo = {
 
 export type ReminderSettings = {
   notificationsEnabled: boolean
+  /** One morning notification with the day's digest. */
+  digestEnabled: boolean
   /** Opens the app when I log in, so reminders arrive. */
   openAtLogin: boolean
   notificationsSupported: boolean
@@ -275,6 +289,7 @@ export const contract = {
   'reminders:setSettings': ch<ReminderSettings>()(
     z.strictObject({
       notificationsEnabled: z.boolean().optional(),
+      digestEnabled: z.boolean().optional(),
       openAtLogin: z.boolean().optional(),
     }),
   ),
@@ -302,6 +317,17 @@ export const contract = {
   'letters:create': ch<LetterRequest>()(LetterRequestCreate),
   'letters:update': ch<LetterRequest>()(LetterRequestUpdate),
   'letters:delete': ch<void>()(byId),
+
+  'expenses:list': ch<ExpenseView[]>()(ExpenseFilter.optional()),
+  'expenses:create': ch<Expense>()(ExpenseCreate),
+  'expenses:update': ch<Expense>()(ExpenseUpdate),
+  'expenses:delete': ch<void>()(byId),
+  'expenses:markPaid': ch<Expense>()(MarkExpensePaid),
+  'spending:summary': ch<SpendingSummary>()(SpendingSummaryInput.optional()),
+  'spending:getSettings': ch<SpendingSettings>()(none),
+  'spending:setSettings': ch<SpendingSettings>()(SpendingSettingsUpdate),
+
+  'digest:get': ch<Digest>()(DigestInput.optional()),
 
   'checklist:create': ch<ChecklistItem>()(ChecklistItemCreate),
   'checklist:update': ch<ChecklistItem>()(ChecklistItemUpdate),

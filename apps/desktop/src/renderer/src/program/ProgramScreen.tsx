@@ -21,6 +21,7 @@ import { Letters } from './Letters.tsx'
 import { Overview } from './Overview.tsx'
 import { People } from './People.tsx'
 import { Requirements } from './Requirements.tsx'
+import { ProgramSpending } from '../spending/ProgramSpending.tsx'
 
 export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: ProgramTab }) {
   const nav = useNav()
@@ -110,7 +111,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
             },
             {
               value: 'dates',
-              label: `Dates ${d.dates.filter((x) => x.kind !== 'follow_up').length || ''}`,
+              label: `Dates ${d.dates.filter((x) => x.kind !== 'follow_up' && x.kind !== 'payment_due').length || ''}`,
             },
             { value: 'people', label: 'People' },
             { value: 'letters', label: 'Letters' },
@@ -118,6 +119,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
               value: 'checklist',
               label: `Checklist ${d.checklist.length ? `${d.checklist.filter((c) => c.status === 'done').length}/${d.checklist.filter((c) => c.status !== 'not_needed').length}` : ''}`,
             },
+            { value: 'spending', label: 'Spending' },
             { value: 'history', label: 'History' },
           ]}
         />
@@ -134,6 +136,8 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
           <Letters programId={id} />
         ) : tab === 'checklist' ? (
           <Checklist detail={d} />
+        ) : tab === 'spending' ? (
+          <ProgramSpending programId={id} />
         ) : tab === 'history' ? (
           <History programId={id} />
         ) : (

@@ -44,6 +44,7 @@ export type IpcContext = {
     get: () => Promise<ReminderSettings>
     set: (patch: {
       notificationsEnabled?: boolean
+      digestEnabled?: boolean
       openAtLogin?: boolean
     }) => Promise<ReminderSettings>
     test: () => void
@@ -341,6 +342,17 @@ export function registerIpc(ctx: IpcContext): void {
     'letters:create': (input) => core.createLetterRequest(ui(), input),
     'letters:update': (input) => core.updateLetterRequest(ui(), input),
     'letters:delete': ({ id }) => core.deleteLetterRequest(ui(), id),
+
+    'expenses:list': (filter) => core.listExpenses(ui(), filter ?? {}),
+    'expenses:create': (input) => core.createExpense(ui(), input),
+    'expenses:update': (input) => core.updateExpense(ui(), input),
+    'expenses:delete': ({ id }) => core.deleteExpense(ui(), id),
+    'expenses:markPaid': (input) => core.markExpensePaid(ui(), input),
+    'spending:summary': (input) => core.spendingSummary(ui(), input ?? {}),
+    'spending:getSettings': () => core.getSpendingSettings(ui()),
+    'spending:setSettings': (input) => core.updateSpendingSettings(ui(), input),
+
+    'digest:get': (input) => core.digest(ui(), input ?? {}),
 
     'checklist:create': (input) => core.createChecklistItem(ui(), input),
     'checklist:update': (input) => core.updateChecklistItem(ui(), input),

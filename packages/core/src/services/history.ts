@@ -18,6 +18,7 @@ const TABLES: Record<string, SQLiteTable> = {
   outreach: schema.outreach,
   recommender: schema.recommender,
   letter_request: schema.letterRequest,
+  expense: schema.expense,
   field_definition: schema.fieldDefinition,
   field_value: schema.fieldValue,
   checklist_item: schema.checklistItem,

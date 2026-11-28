@@ -20,6 +20,7 @@ import {
   CHECKLIST_STATUSES,
   DATE_EVENT_KINDS,
   DEGREE_LEVELS,
+  EXPENSE_STATUSES,
   FIELD_TYPES,
   FUNDING_MODELS,
   LETTER_STATUSES,
@@ -187,6 +188,27 @@ export const letterRequest = sqliteTable(
   ],
 )
 
+// ── Spending ───────────────────────────────────────────────────────────────
+
+/** A fee or cost, planned or paid, in its own currency; optionally tied to a program. */
+export const expense = sqliteTable(
+  'expense',
+  {
+    ...base(),
+    programId: text('program_id').references(() => program.id),
+    category: text('category').notNull(),
+    label: text('label').notNull(),
+    amount: real('amount').notNull(),
+    currency: text('currency').notNull(),
+    status: text('status', { enum: EXPENSE_STATUSES }).notNull().default('planned'),
+    dueDate: text('due_date'),
+    paidOn: text('paid_on'),
+    url: text('url'),
+    note: text('note'),
+  },
+  (t) => [index('expense_program_idx').on(t.programId)],
+)
+
 // ── Custom fields and templates ────────────────────────────────────────────
 
 export type SelectOption = { value: string; label: string }
@@ -313,6 +335,7 @@ export const dateEvent = sqliteTable(
     contactId: text('contact_id').references(() => contact.id),
     outreachId: text('outreach_id').references(() => outreach.id),
     letterRequestId: text('letter_request_id').references(() => letterRequest.id),
+    expenseId: text('expense_id').references(() => expense.id),
     kind: text('kind', { enum: DATE_EVENT_KINDS }).notNull(),
     label: text('label'),
     date: text('date').notNull(),
@@ -334,6 +357,7 @@ export const dateEvent = sqliteTable(
     index('date_event_program_idx').on(t.programId),
     index('date_event_outreach_idx').on(t.outreachId),
     index('date_event_letter_idx').on(t.letterRequestId),
+    index('date_event_expense_idx').on(t.expenseId),
   ],
 )
 
@@ -467,6 +491,7 @@ export const TABLE_NAMES = [
   'outreach',
   'recommender',
   'letter_request',
+  'expense',
   'field_definition',
   'field_value',
   'checklist_item',

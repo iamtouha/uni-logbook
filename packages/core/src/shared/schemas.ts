@@ -5,6 +5,7 @@ import {
   CHECKLIST_STATUSES,
   DATE_EVENT_KINDS,
   DEGREE_LEVELS,
+  EXPENSE_STATUSES,
   FIELD_TYPES,
   FUNDING_MODELS,
   LETTER_STATUSES,
@@ -448,6 +449,10 @@ export const CalendarExport = z.strictObject({
 
 export const DashboardInput = z.strictObject({ tagField: FieldKey.nullish() })
 
+/** Daily digest: what needs attention today and in the next `days` days. */
+export const DigestInput = z.strictObject({ days: z.int().min(1).max(30).optional() })
+export const DEFAULT_DIGEST_DAYS = 7
+
 // ── Checklist ──────────────────────────────────────────────────────────────
 
 export const ChecklistStatusSchema = z.enum(CHECKLIST_STATUSES)
@@ -556,6 +561,66 @@ export const LetterRequestUpdate = z.strictObject({
     reminderDue: IsoDate.nullish(),
   }),
 })
+
+// ── Spending ───────────────────────────────────────────────────────────────
+
+const Amount = z.number().nonnegative().max(1_000_000_000)
+const Category = text(60).min(1, 'Pick a category')
+
+const expenseFields = {
+  programId: Id.nullish(),
+  category: Category,
+  label: text(200).min(1, 'Say what the expense is'),
+  amount: Amount,
+  currency: Currency,
+  status: z.enum(EXPENSE_STATUSES),
+  /** When a planned expense has to be paid; creates a "Payment due" date. */
+  dueDate: IsoDate.nullish(),
+  /** Defaults to today when an expense is marked paid. */
+  paidOn: IsoDate.nullish(),
+  url: HttpUrl.nullish(),
+  note: optText(2000),
+}
+export const ExpenseCreate = z.strictObject({
+  ...expenseFields,
+  status: expenseFields.status.optional(),
+})
+export type ExpenseCreate = z.input<typeof ExpenseCreate>
+export const ExpenseUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject(expenseFields).partial(),
+})
+export type ExpenseUpdate = z.input<typeof ExpenseUpdate>
+export const ExpenseFilter = z.strictObject({
+  programId: Id.optional(),
+  status: z.enum(EXPENSE_STATUSES).optional(),
+})
+export type ExpenseFilter = z.input<typeof ExpenseFilter>
+export const MarkExpensePaid = z.strictObject({ id: Id, paidOn: IsoDate.optional() })
+
+/** `rate` home-currency units for one unit of `currency`, as typed in by me. */
+export const ExchangeRate = z.strictObject({
+  currency: Currency,
+  rate: z.number().positive(),
+  asOf: IsoDate,
+})
+export type ExchangeRate = z.infer<typeof ExchangeRate>
+export const SpendingSettings = z.strictObject({
+  homeCurrency: Currency.nullable(),
+  rates: z.array(ExchangeRate).max(200),
+  budget: Amount.nullable(),
+  categories: z.array(Category).max(100),
+})
+export type SpendingSettings = z.infer<typeof SpendingSettings>
+export const SpendingSettingsUpdate = z
+  .strictObject({
+    ...SpendingSettings.shape,
+    /** Category renames; matching expenses are renamed too. */
+    renames: z.array(z.strictObject({ from: Category, to: Category })).max(100),
+  })
+  .partial()
+export type SpendingSettingsUpdate = z.input<typeof SpendingSettingsUpdate>
+export const SpendingSummaryInput = z.strictObject({ programId: Id.optional() })
 
 // ── Profile ────────────────────────────────────────────────────────────────
 

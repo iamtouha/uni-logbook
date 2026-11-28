@@ -3,6 +3,8 @@ import { dirname } from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { drizzle, type SqliteRemoteDatabase } from 'drizzle-orm/sqlite-proxy'
 import { nowIso } from '../dates.ts'
+import { DIGEST_NOTIFICATION_SETTING } from '../shared/digest.ts'
+import { DEFAULT_SPENDING_SETTINGS, SPENDING_SETTINGS_KEY } from '../shared/spending.ts'
 import { runMigrations, type MigrationResult } from './migrate.ts'
 import * as schema from './schema.ts'
 
@@ -24,6 +26,8 @@ export const DEFAULT_SETTINGS = {
   follow_up_days: 10,
   notifications_enabled: true,
   mcp_write_mode: 'ask',
+  [DIGEST_NOTIFICATION_SETTING]: true,
+  [SPENDING_SETTINGS_KEY]: DEFAULT_SPENDING_SETTINGS,
 } as const
 
 export type OpenOptions = { readonly?: boolean }
