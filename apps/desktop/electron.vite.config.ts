@@ -4,8 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   main: {
-    // Bundle the workspace core package (it ships TypeScript source).
-    build: { externalizeDeps: { exclude: ['@uni/core'] } },
+    // Bundle everything (the workspace core package ships TypeScript source;
+    // exceljs, zod… would otherwise ship as ~50 MB of loose node_modules).
+    build: { externalizeDeps: false },
   },
   preload: {
     // Sandboxed preloads cannot require node_modules: bundle everything.

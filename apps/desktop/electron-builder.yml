@@ -17,8 +17,13 @@ files:
 extraResources:
   - from: ../mcp/dist/index.js
     to: mcp/uni-tracker-mcp.mjs
-# node:sqlite is built in: no native modules to rebuild.
+# node:sqlite is built in: no native modules to rebuild. Every runtime package
+# is bundled into out/ by electron-vite (package.json has no dependencies), so
+# the app ships no node_modules.
 npmRebuild: false
+# The UI is English only: keep Chromium's English locale files.
+electronLanguages: [en]
+compression: maximum
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 mac:
   category: public.app-category.productivity
