@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { DatabaseSync } from 'node:sqlite'
 import { changeLog } from '../db/schema.ts'
 import type { Tracker, TrackerDb } from '../db/open.ts'
@@ -10,6 +11,8 @@ export type Ctx = {
   actor: Actor
   clientName?: string | null
   sessionId?: string | null
+  /** Groups the change_log rows of one action (e.g. one MCP tool call) for undo. */
+  batchId?: string | null
   clock?: Clock
 }
 
@@ -56,20 +59,31 @@ export async function serialize<T>(sqlite: DatabaseSync, fn: () => Promise<T> | 
   }
 }
 
-/** Runs `fn` in a single IMMEDIATE transaction, serialised with other writes. */
+/** The connection whose transaction the current async call chain is inside. */
+const inTransaction = new AsyncLocalStorage<DatabaseSync>()
+
+/**
+ * Runs `fn` in a single IMMEDIATE transaction, serialised with other writes.
+ * Re-entrant: a `write` inside another `write` on the same connection joins
+ * the outer transaction, so composite actions (e.g. an MCP tool that creates a
+ * program and sets its fields) commit or roll back as one.
+ */
 export async function write<T>(ctx: Ctx, fn: () => Promise<T>): Promise<T> {
   const sqlite = ctx.tracker.sqlite
-  return serialize(sqlite, async () => {
-    sqlite.exec('BEGIN IMMEDIATE')
-    try {
-      const result = await fn()
-      sqlite.exec('COMMIT')
-      return result
-    } catch (err) {
-      sqlite.exec('ROLLBACK')
-      throw err
-    }
-  })
+  if (inTransaction.getStore() === sqlite) return fn()
+  return serialize(sqlite, () =>
+    inTransaction.run(sqlite, async () => {
+      sqlite.exec('BEGIN IMMEDIATE')
+      try {
+        const result = await fn()
+        sqlite.exec('COMMIT')
+        return result
+      } catch (err) {
+        sqlite.exec('ROLLBACK')
+        throw err
+      }
+    }),
+  )
 }
 
 /** Records one change. Call inside `write` so it commits with the change itself. */
@@ -88,6 +102,7 @@ export async function logChange(
       actor: ctx.actor,
       clientName: ctx.clientName ?? null,
       sessionId: ctx.sessionId ?? null,
+      batchId: ctx.batchId ?? null,
       entity,
       entityId,
       op,

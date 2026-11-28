@@ -23,6 +23,7 @@ import {
   FIELD_TYPES,
   FUNDING_MODELS,
   LETTER_STATUSES,
+  PENDING_STATUSES,
   PROGRAM_TYPES,
   REPLY_STATUSES,
   STAGES,
@@ -398,6 +399,8 @@ export const changeLog = sqliteTable(
     actor: text('actor', { enum: ACTORS }).notNull(),
     clientName: text('client_name'),
     sessionId: text('session_id'),
+    /** One user action or MCP tool call; undo works on whole batches. */
+    batchId: text('batch_id'),
     entity: text('entity').notNull(),
     entityId: text('entity_id').notNull(),
     op: text('op', { enum: CHANGE_OPS }).notNull(),
@@ -409,7 +412,29 @@ export const changeLog = sqliteTable(
     index('change_log_entity_idx').on(t.entity, t.entityId),
     index('change_log_session_idx').on(t.sessionId),
     index('change_log_at_idx').on(t.at),
+    index('change_log_batch_idx').on(t.batchId),
   ],
+)
+
+/** MCP writes waiting for approval in the app (write mode `ask`). */
+export const pendingChange = sqliteTable(
+  'pending_change',
+  {
+    ...base(),
+    requestedAt: text('requested_at').notNull(),
+    clientName: text('client_name'),
+    sessionId: text('session_id'),
+    /** MCP tool name, e.g. `log_outreach`. */
+    tool: text('tool').notNull(),
+    input: text('input', { mode: 'json' }).$type<unknown>().notNull(),
+    /** One line describing the change, shown in the approval list. */
+    summary: text('summary').notNull(),
+    status: text('status', { enum: PENDING_STATUSES }).notNull().default('pending'),
+    decidedAt: text('decided_at'),
+    result: text('result', { mode: 'json' }).$type<unknown>(),
+    error: text('error'),
+  },
+  (t) => [index('pending_change_status_idx').on(t.status, t.requestedAt)],
 )
 
 // ── Saved views (Programs table) ───────────────────────────────────────────
@@ -452,4 +477,5 @@ export const TABLE_NAMES = [
   'setting',
   'change_log',
   'saved_view',
+  'pending_change',
 ] as const

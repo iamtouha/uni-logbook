@@ -6,6 +6,7 @@ import { call, useQuery } from './lib/api.ts'
 import { NavProvider, useNav, type Route } from './lib/nav.tsx'
 import { RecommendersScreen } from './letters/RecommendersScreen.tsx'
 import { LibraryScreen } from './library/LibraryScreen.tsx'
+import { McpScreen } from './mcp/McpScreen.tsx'
 import { OutreachScreen } from './outreach/OutreachScreen.tsx'
 import { ProgramScreen } from './program/ProgramScreen.tsx'
 import { ProgramsScreen } from './programs/ProgramsScreen.tsx'
@@ -17,6 +18,7 @@ import {
   IconLayers,
   IconMail,
   IconPeople,
+  IconPlug,
   IconPrograms,
   IconView,
 } from './ui/icons.tsx'
@@ -39,7 +41,8 @@ function NotificationNavigation() {
   useEffect(() => {
     const take = () =>
       void call('app:takeNavigation').then((n) => {
-        if (n) go({ name: 'program', id: n.programId, tab: 'dates' })
+        if (n && 'programId' in n) go({ name: 'program', id: n.programId, tab: 'dates' })
+        if (n && 'screen' in n) go({ name: 'mcp' })
       })
     take()
     window.addEventListener('focus', take)
@@ -65,6 +68,8 @@ function Screen() {
       return <RecommendersScreen />
     case 'library':
       return <LibraryScreen tab={route.tab} templateId={route.templateId} />
+    case 'mcp':
+      return <McpScreen />
     case 'database':
       return <DatabaseScreen />
   }
@@ -108,6 +113,7 @@ function Sidebar() {
   const views = useQuery('views:list')
   const programs = useQuery('programs:list', {})
   const outreach = useQuery('outreach:list', {})
+  const mcp = useQuery('mcp:status')
   const isPrograms = (route.name === 'programs' && !route.viewId) || route.name === 'program'
 
   return (
@@ -180,7 +186,15 @@ function Sidebar() {
           ))}
         </div>
       </div>
-      <div className="shrink-0 px-2.5 pb-3">
+      <div className="flex shrink-0 flex-col gap-px px-2.5 pb-3">
+        <NavItem
+          to={{ name: 'mcp' }}
+          active={route.name === 'mcp'}
+          icon={<IconPlug />}
+          count={mcp.data?.pending || undefined}
+        >
+          MCP
+        </NavItem>
         <NavItem
           to={{ name: 'database' }}
           active={route.name === 'database'}

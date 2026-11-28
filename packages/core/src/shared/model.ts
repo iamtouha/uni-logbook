@@ -9,6 +9,7 @@ import type {
   letterRequest,
   myProfile,
   outreach,
+  pendingChange,
   program,
   programTemplate,
   ranking,
@@ -17,7 +18,7 @@ import type {
   savedView,
 } from '../db/schema.ts'
 import type { Countdown, Moment, UnverifiedReason, Urgency } from '../dates.ts'
-import type { DateEventKind, ReplyStatus, Stage } from '../enums.ts'
+import type { DateEventKind, McpWriteMode, ReplyStatus, Stage } from '../enums.ts'
 import type { Eligibility } from './eligibility.ts'
 import type { ApplyPlan } from './templatePlan.ts'
 
@@ -257,3 +258,25 @@ export type ProgramLetters = {
   missing: boolean
   letters: LetterView[]
 }
+
+// ── Change log and MCP ─────────────────────────────────────────────────────
+
+export type ChangeView = ChangeLogRow & { description: string; undoable: boolean }
+
+export type UndoResult = { undone: number }
+
+/** An MCP write request: queued (write mode ask), applied, rejected or failed. */
+export type PendingChange = typeof pendingChange.$inferSelect
+
+export type McpActivity = PendingChange & {
+  /** change_log rows the call made. */
+  changes: number
+  /** Rows not yet undone. */
+  live: number
+}
+
+export type ApproveResult =
+  | { status: 'applied'; id: string; result: unknown }
+  | { status: 'failed'; id: string; error: string }
+
+export type McpStatus = { mode: McpWriteMode; pending: number }

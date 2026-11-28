@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { isChannel } from '../shared/channels.ts'
+import { DATA_CHANGED_EVENT, isChannel } from '../shared/channels.ts'
 import type { Api } from '../shared/ipc.ts'
 
 // The only bridge into the renderer: a typed invoke restricted to known
@@ -8,6 +8,11 @@ const api: Api = {
   invoke: (channel, ...input) => {
     if (!isChannel(channel)) return Promise.reject(new Error(`Unknown channel: ${String(channel)}`))
     return ipcRenderer.invoke(channel, input[0])
+  },
+  onDataChanged: (listener) => {
+    const handler = () => listener()
+    ipcRenderer.on(DATA_CHANGED_EVENT, handler)
+    return () => ipcRenderer.removeListener(DATA_CHANGED_EVENT, handler)
   },
 }
 

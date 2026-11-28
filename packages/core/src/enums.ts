@@ -97,6 +97,9 @@ export const CHANGE_OPS = ['create', 'update', 'delete'] as const
 
 export const MCP_WRITE_MODES = ['off', 'ask', 'on'] as const
 
+/** A write an MCP client asked for while the write mode is `ask`. */
+export const PENDING_STATUSES = ['pending', 'applied', 'rejected', 'failed'] as const
+
 export type ProgramType = (typeof PROGRAM_TYPES)[number]
 export type DegreeLevel = (typeof DEGREE_LEVELS)[number]
 export type FundingModel = (typeof FUNDING_MODELS)[number]
@@ -111,3 +114,4 @@ export type DateEventKind = (typeof DATE_EVENT_KINDS)[number]
 export type Actor = (typeof ACTORS)[number]
 export type ChangeOp = (typeof CHANGE_OPS)[number]
 export type McpWriteMode = (typeof MCP_WRITE_MODES)[number]
+export type PendingStatus = (typeof PENDING_STATUSES)[number]

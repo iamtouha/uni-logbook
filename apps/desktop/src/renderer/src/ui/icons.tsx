@@ -150,3 +150,10 @@ export const IconWarning = (p: P) => (
     <path d="M12 10v4.2M12 17.2v.1" />
   </Svg>
 )
+export const IconPlug = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 3v5M15 3v5" />
+    <path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0V8Z" />
+    <path d="M12 16.5V21" />
+  </Svg>
+)

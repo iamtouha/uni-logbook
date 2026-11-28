@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 
-export type ProgramTab = 'overview' | 'requirements' | 'dates' | 'people' | 'letters' | 'checklist'
+export type ProgramTab =
+  'overview' | 'requirements' | 'dates' | 'people' | 'letters' | 'checklist' | 'history'
 export type LibraryTab = 'templates' | 'fields'
 
 export type Route =
@@ -11,6 +12,7 @@ export type Route =
   | { name: 'recommenders' }
   | { name: 'program'; id: string; tab?: ProgramTab }
   | { name: 'library'; tab?: LibraryTab; templateId?: string }
+  | { name: 'mcp' }
   | { name: 'database' }
 
 type Nav = {

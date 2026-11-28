@@ -73,6 +73,13 @@ import {
   type SpreadsheetImportResult,
   type TemplateDetail,
   type TemplateSummary,
+  type ApproveResult,
+  type ChangeView,
+  type McpActivity,
+  type McpStatus,
+  type PendingChange,
+  type UndoResult,
+  MCP_WRITE_MODES,
 } from '@uni/core/shared'
 import type { Channel } from './channels.ts'
 
@@ -102,6 +109,22 @@ export type RestoreSummary = {
 }
 
 export type Saved = { saved: boolean; path?: string }
+
+/** What a clicked notification asks the window to open. */
+export type Navigation = { programId: string } | { screen: 'mcp' } | null
+
+/** How to connect an MCP client to this database (Settings → MCP). */
+export type McpConfigInfo = {
+  /** Built server entry (apps/mcp/dist/index.js). */
+  serverPath: string
+  /** False until `npm run mcp:build` has been run. */
+  serverBuilt: boolean
+  dbPath: string
+  /** claude_desktop_config.json / .mcp.json snippet. */
+  snippet: string
+  /** One-line `claude mcp add` command for Claude Code. */
+  claudeCodeCommand: string
+}
 
 export type LiveCalendarInfo = {
   /** The .ics file kept up to date next to the database. */
@@ -151,6 +174,8 @@ export const contract = {
   /** Shows an open dialog in main and restores the chosen file. null = cancelled. */
   'backup:restoreFile': ch<RestoreSummary | null>()(none),
   'shell:openExternal': ch<void>()(z.strictObject({ url: z.url({ protocol: /^https?$/ }) })),
+  /** The renderer's own clipboard needs a permission the app denies; main writes it. */
+  'clipboard:writeText': ch<void>()(z.strictObject({ text: z.string().max(100_000) })),
 
   'programs:list': ch<ProgramListItem[]>()(ProgramFilter.optional()),
   'programs:get': ch<ProgramDetail>()(byId),
@@ -219,8 +244,8 @@ export const contract = {
   /** Full JSON dump of every table, written through a save dialog. */
   'export:json': ch<Saved>()(none),
 
-  /** Program to open after a notification was clicked (cleared once read). */
-  'app:takeNavigation': ch<{ programId: string } | null>()(none),
+  /** Screen to open after a notification was clicked (cleared once read). */
+  'app:takeNavigation': ch<Navigation>()(none),
 
   'dates:forProgram': ch<ProgramDates>()(z.strictObject({ programId: Id })),
   'dates:create': ch<DateEvent>()(DateEventCreate),
@@ -274,6 +299,30 @@ export const contract = {
 
   'profile:get': ch<Profile>()(none),
   'profile:update': ch<Profile>()(ProfileUpdate),
+
+  /** Change log of a program and its rows, newest first. */
+  'history:forProgram': ch<ChangeView[]>()(z.strictObject({ programId: Id })),
+  'history:undo': ch<UndoResult>()(
+    z.union([z.strictObject({ changeId: Id }), z.strictObject({ batchId: Id })]),
+  ),
+
+  'mcp:status': ch<McpStatus>()(none),
+  'mcp:setMode': ch<McpStatus>()(z.strictObject({ mode: z.enum(MCP_WRITE_MODES) })),
+  'mcp:config': ch<McpConfigInfo>()(none),
+  'mcp:pending': ch<PendingChange[]>()(none),
+  'mcp:approve': ch<ApproveResult>()(byId),
+  'mcp:approveAll': ch<ApproveResult[]>()(none),
+  'mcp:reject': ch<void>()(byId),
+  'mcp:activity': ch<McpActivity[]>()(none),
+  /** change_log rows of one MCP call. */
+  'mcp:changes': ch<ChangeView[]>()(byId),
+  /** Undo one MCP call, or everything one MCP session did. */
+  'mcp:undo': ch<UndoResult>()(
+    z.union([
+      z.strictObject({ id: Id }),
+      z.strictObject({ sessionId: z.string().min(1).max(100) }),
+    ]),
+  ),
 } as const satisfies Record<Channel, { input: z.ZodType; output: unknown }>
 
 export type Input<C extends Channel> = z.input<(typeof contract)[C]['input']>
@@ -285,4 +334,6 @@ export type Api = {
     channel: C,
     ...input: undefined extends Input<C> ? [Input<C>?] : [Input<C>]
   ): Promise<Output<C>>
+  /** Called when another process (the MCP server) changed the database. Returns an unsubscribe. */
+  onDataChanged(listener: () => void): () => void
 }

@@ -16,6 +16,7 @@ import {
 import { IconBack, IconExternal, IconTrash } from '../ui/icons.tsx'
 import { Checklist } from './Checklist.tsx'
 import { Dates } from './Dates.tsx'
+import { History } from './History.tsx'
 import { Letters } from './Letters.tsx'
 import { Overview } from './Overview.tsx'
 import { People } from './People.tsx'
@@ -117,6 +118,7 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
               value: 'checklist',
               label: `Checklist ${d.checklist.length ? `${d.checklist.filter((c) => c.status === 'done').length}/${d.checklist.filter((c) => c.status !== 'not_needed').length}` : ''}`,
             },
+            { value: 'history', label: 'History' },
           ]}
         />
       </div>
@@ -132,6 +134,8 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
           <Letters programId={id} />
         ) : tab === 'checklist' ? (
           <Checklist detail={d} />
+        ) : tab === 'history' ? (
+          <History programId={id} />
         ) : (
           <div className="min-h-full bg-white">
             <Requirements detail={d} onApply={() => setSheet('apply')} />

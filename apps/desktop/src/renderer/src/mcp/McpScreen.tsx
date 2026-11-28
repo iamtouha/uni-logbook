@@ -1,0 +1,335 @@
+// MCP: write access, changes waiting for approval, recent MCP activity with
+// undo (per call or per session), and how to connect a client.
+import { useState, type ReactNode } from 'react'
+import type { McpActivity, McpWriteMode, PendingChange } from '@uni/core/shared'
+import { call, errorMessage, mutate, useQuery } from '../lib/api.ts'
+import { ChangeRows, stamp } from '../lib/changes.tsx'
+import {
+  Badge,
+  Button,
+  Empty,
+  ErrorText,
+  Group,
+  Segmented,
+  Toolbar,
+  ToolbarTitle,
+} from '../ui/controls.tsx'
+
+const MODE_HINTS: Record<McpWriteMode, string> = {
+  off: 'Read-only: MCP clients can look but not change anything.',
+  ask: 'Changes from MCP clients wait here until you approve them.',
+  on: 'MCP clients change data directly. Every change is logged and can be undone here.',
+}
+
+const STATUS_BADGES = {
+  pending: <Badge tone="amber">Waiting</Badge>,
+  applied: <Badge tone="green">Applied</Badge>,
+  rejected: <Badge tone="gray">Rejected</Badge>,
+  failed: <Badge tone="red">Failed</Badge>,
+} as const
+
+function useAction() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await fn()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, error, run }
+}
+
+function Details({ input }: { input: unknown }) {
+  return (
+    <details className="text-xs">
+      <summary className="cursor-default text-ink-3 select-none">Details</summary>
+      <pre className="selectable m-0 mt-1 max-h-48 overflow-auto rounded bg-[#f5f5f7] p-2 font-mono text-[11px] whitespace-pre-wrap">
+        {JSON.stringify(input, null, 2)}
+      </pre>
+    </details>
+  )
+}
+
+function Who({ c }: { c: Pick<PendingChange, 'clientName' | 'requestedAt' | 'tool'> }) {
+  return (
+    <span className="text-xs text-ink-3">
+      {c.clientName ?? 'MCP client'} · {stamp(c.requestedAt)} ·{' '}
+      <span className="font-mono">{c.tool}</span>
+    </span>
+  )
+}
+
+function PendingGroup() {
+  const q = useQuery('mcp:pending')
+  const { busy, error, run } = useAction()
+  const [failed, setFailed] = useState<Record<string, string>>({})
+  const approve = (id: string) =>
+    run(async () => {
+      const r = await mutate('mcp:approve', { id })
+      if (r.status === 'failed') setFailed((f) => ({ ...f, [id]: r.error }))
+    })
+  const items = q.data ?? []
+
+  return (
+    <Group
+      title={`Waiting for Approval${items.length ? ` (${items.length})` : ''}`}
+      actions={
+        items.length > 1 && (
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const results = await mutate('mcp:approveAll')
+                const errs = results.flatMap((r) =>
+                  r.status === 'failed' ? [[r.id, r.error]] : [],
+                )
+                setFailed((f) => ({ ...f, ...Object.fromEntries(errs) }))
+              })
+            }
+          >
+            Approve All
+          </Button>
+        )
+      }
+    >
+      {items.length === 0 ? (
+        <p className="m-0 px-3.5 py-3 text-xs text-ink-3">
+          Nothing waiting. In “Ask” mode, changes from MCP clients wait here.
+        </p>
+      ) : (
+        <ul className="m-0 list-none p-0">
+          {items.map((p) => (
+            <li
+              key={p.id}
+              className="flex items-start gap-3 border-b border-[#efeff2] px-3.5 py-2.5 last:border-b-0"
+            >
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span>{p.summary}</span>
+                <Who c={p} />
+                <Details input={p.input} />
+                <ErrorText>{failed[p.id]}</ErrorText>
+              </div>
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => void run(() => mutate('mcp:reject', { id: p.id }))}
+              >
+                Reject
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busy}
+                onClick={() => void approve(p.id)}
+              >
+                Approve
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="px-3.5">
+        <ErrorText>{error}</ErrorText>
+      </div>
+    </Group>
+  )
+}
+
+function ActivityRow({ a, onUndo, busy }: { a: McpActivity; onUndo: () => void; busy: boolean }) {
+  const [open, setOpen] = useState(false)
+  const changes = useQuery('mcp:changes', { id: a.id }, open)
+  const undone = a.status === 'applied' && a.changes > 0 && a.live === 0
+  return (
+    <li className="flex flex-col gap-1 border-b border-[#efeff2] px-3.5 py-2 last:border-b-0">
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className={undone ? 'text-ink-3 line-through' : undefined}>{a.summary}</span>
+          <Who c={a} />
+          {a.error && <ErrorText>{a.error}</ErrorText>}
+        </div>
+        {undone ? <Badge tone="gray">Undone</Badge> : STATUS_BADGES[a.status]}
+        {a.changes > 0 && (
+          <Button size="sm" variant="plain" onClick={() => setOpen((o) => !o)}>
+            {open ? 'Hide' : `${a.changes} change${a.changes === 1 ? '' : 's'}`}
+          </Button>
+        )}
+        {a.live > 0 && (
+          <Button size="sm" disabled={busy} onClick={onUndo}>
+            Undo
+          </Button>
+        )}
+      </div>
+      {open && changes.data && (
+        <div className="rounded-md border border-[#efeff2]">
+          <ChangeRows changes={changes.data} />
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** Recent MCP calls, grouped by session (one MCP server process). */
+function ActivityGroup() {
+  const q = useQuery('mcp:activity')
+  const { busy, error, run } = useAction()
+  const items = (q.data ?? []).filter((a) => a.status !== 'pending')
+  const sessions: { id: string; items: McpActivity[] }[] = []
+  for (const a of items) {
+    const id = a.sessionId ?? 'unknown'
+    const s = sessions.find((x) => x.id === id) ?? sessions[sessions.push({ id, items: [] }) - 1]!
+    s.items.push(a)
+  }
+
+  return (
+    <section className="flex flex-col gap-1.5">
+      <div className="mx-1 flex min-h-[22px] items-center gap-2">
+        <h2 className="m-0 flex-1 text-[13px] font-semibold">Recent Activity</h2>
+        <ErrorText>{error}</ErrorText>
+      </div>
+      {sessions.length === 0 && (
+        <div className="rounded-lg border border-[#e0e0e4] bg-white px-3.5 py-3 text-xs text-ink-3">
+          No MCP changes yet.
+        </div>
+      )}
+      {sessions.map((s) => {
+        const last = s.items[s.items.length - 1]!
+        const live = s.items.some((a) => a.live > 0)
+        return (
+          <div key={s.id} className="rounded-lg border border-[#e0e0e4] bg-white">
+            <div className="flex items-center gap-2 border-b border-[#efeff2] bg-[#fafafb] px-3.5 py-1.5 text-xs">
+              <span className="flex-1 text-ink-2">
+                <span className="font-semibold">{last.clientName ?? 'MCP client'}</span> · session
+                from {stamp(last.requestedAt)}
+              </span>
+              {live && (
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  title="Undo every change this session made, newest first"
+                  onClick={() => void run(() => mutate('mcp:undo', { sessionId: s.id }))}
+                >
+                  Undo Session
+                </Button>
+              )}
+            </div>
+            <ul className="m-0 list-none p-0">
+              {s.items.map((a) => (
+                <ActivityRow
+                  key={a.id}
+                  a={a}
+                  busy={busy}
+                  onUndo={() => void run(() => mutate('mcp:undo', { id: a.id }))}
+                />
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+function CopyBlock({ label, text }: { label: ReactNode; text: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="flex flex-col gap-1 border-b border-[#efeff2] px-3.5 py-2.5 last:border-b-0">
+      <div className="flex items-center gap-2">
+        <span className="flex-1">{label}</span>
+        <Button
+          size="sm"
+          onClick={() =>
+            void call('clipboard:writeText', { text }).then(() => {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+            })
+          }
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+      <pre className="selectable m-0 overflow-auto rounded bg-[#f5f5f7] p-2 font-mono text-[11px] whitespace-pre-wrap">
+        {text}
+      </pre>
+    </div>
+  )
+}
+
+function ConnectGroup() {
+  const q = useQuery('mcp:config')
+  const c = q.data
+  return (
+    <Group title="Connect a Client">
+      {!c ? (
+        <p className="m-0 px-3.5 py-3 text-xs text-ink-3">{q.error ?? 'Loading…'}</p>
+      ) : (
+        <>
+          {!c.serverBuilt && (
+            <p className="m-0 border-b border-[#efeff2] px-3.5 py-2.5 text-xs text-[#8a4b00]">
+              The server is not built yet. Run <code className="font-mono">npm run mcp:build</code>{' '}
+              in the project folder. It needs Node 24.
+            </p>
+          )}
+          <CopyBlock
+            label={
+              <span>
+                Claude Desktop{' '}
+                <span className="text-xs text-ink-3">
+                  (claude_desktop_config.json) or a project’s .mcp.json
+                </span>
+              </span>
+            }
+            text={c.snippet}
+          />
+          <CopyBlock label="Claude Code" text={c.claudeCodeCommand} />
+        </>
+      )}
+    </Group>
+  )
+}
+
+export function McpScreen() {
+  const status = useQuery('mcp:status')
+  const { error, run } = useAction()
+  const mode = status.data?.mode ?? 'ask'
+  return (
+    <div className="flex min-w-0 flex-1 flex-col bg-white">
+      <Toolbar>
+        <ToolbarTitle title="MCP" subtitle="Claude and other MCP clients" />
+        <span className="text-xs text-ink-2">Write access</span>
+        <Segmented
+          label="MCP write access"
+          value={mode}
+          onChange={(m) => void run(() => mutate('mcp:setMode', { mode: m }))}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'ask', label: 'Ask' },
+            { value: 'on', label: 'On' },
+          ]}
+        />
+      </Toolbar>
+      <div className="min-h-0 flex-1 overflow-auto bg-[#f2f2f5]">
+        {!status.data && status.error ? (
+          <Empty title="Couldn’t load MCP status">{status.error}</Empty>
+        ) : (
+          <div className="mx-auto flex max-w-[820px] flex-col gap-5 p-5">
+            <p className="m-0 text-xs text-ink-2">
+              {MODE_HINTS[mode]} Values an MCP client writes are unverified unless it gives a source
+              link.
+            </p>
+            <ErrorText>{error}</ErrorText>
+            <PendingGroup />
+            <ActivityGroup />
+            <ConnectGroup />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

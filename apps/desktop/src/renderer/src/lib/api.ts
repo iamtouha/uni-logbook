@@ -13,13 +13,15 @@ export function call<C extends Channel>(channel: C, input?: Input<C>): Promise<O
   return invoke(channel, input)
 }
 
-// Any successful write tells every open query to refetch. Phase 5 adds
-// PRAGMA data_version polling for writes made by the MCP server.
+// Any successful write tells every open query to refetch, and so does a write
+// by the MCP server (main polls PRAGMA data_version and sends an event).
 const changes = new EventTarget()
 
 export function invalidate(): void {
   changes.dispatchEvent(new Event('change'))
 }
+
+window.api.onDataChanged(invalidate)
 
 /** Calls a write channel and refreshes all queries on success. */
 export async function mutate<C extends Channel>(channel: C, input?: Input<C>): Promise<Output<C>> {

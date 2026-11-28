@@ -15,9 +15,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint . && prettier --check . && npm run typecheck",
-    "typecheck": "tsc -p packages/core && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json",
+    "typecheck": "tsc -p packages/core && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json && tsc -p apps/mcp",
     "format": "prettier --write .",
-    "db:generate": "npm run db:generate -w @uni/core"
+    "db:generate": "npm run db:generate -w @uni/core",
+    "mcp:build": "npm run build -w @uni/mcp",
+    "mcp:inspect": "npm run inspect -w @uni/mcp"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

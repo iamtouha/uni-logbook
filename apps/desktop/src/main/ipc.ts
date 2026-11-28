@@ -1,7 +1,9 @@
+import { existsSync } from 'node:fs'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import {
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   shell,
@@ -17,6 +19,8 @@ import {
   type AppInfo,
   type Input,
   type LiveCalendarInfo,
+  type McpConfigInfo,
+  type Navigation,
   type Output,
   type ReminderSettings,
   type RestoreSummary,
@@ -45,8 +49,10 @@ export type IpcContext = {
     }) => Promise<ReminderSettings>
     test: () => void
   }
-  /** Program a clicked notification asked to open, cleared once read. */
-  takeNavigation: () => { programId: string } | null
+  /** Screen a clicked notification asked to open, cleared once read. */
+  takeNavigation: () => Navigation
+  /** Built MCP server entry, for the client config snippet. */
+  mcpServerPath: string
 }
 
 type Handlers = {
@@ -101,9 +107,10 @@ function summarize(token: string, wb: Workbook): ImportFile {
 }
 
 export function registerIpc(ctx: IpcContext): void {
-  // Every write from the app's own UI is attributed to actor 'ui'. A function,
+  // Every write from the app's own UI is attributed to actor 'ui'; each IPC
+  // call is one batch, so History undoes a whole action at once. A function,
   // because restoring a backup replaces the connection.
-  const ui = (): Ctx => ({ tracker: ctx.db.tracker, actor: 'ui' })
+  const ui = (): Ctx => ({ tracker: ctx.db.tracker, actor: 'ui', batchId: crypto.randomUUID() })
   const imports = new Map<string, Workbook>()
 
   function sheetFor(token: string, name: string) {
@@ -161,6 +168,7 @@ export function registerIpc(ctx: IpcContext): void {
     'shell:openExternal': async ({ url }) => {
       await shell.openExternal(url)
     },
+    'clipboard:writeText': ({ text }) => clipboard.writeText(text),
 
     'programs:list': (filter) => core.listPrograms(ui(), filter ?? {}),
     'programs:get': ({ id }) => core.getProgram(ui(), id),
@@ -342,6 +350,23 @@ export function registerIpc(ctx: IpcContext): void {
     'profile:get': () => core.getProfile(ui()),
     'profile:update': (input) => core.updateProfile(ui(), input),
 
+    'history:forProgram': ({ programId }) => core.programHistory(ui(), programId),
+    'history:undo': (target) => core.undoChanges(ui(), target),
+
+    'mcp:status': () => core.mcpStatus(ui()),
+    'mcp:setMode': async ({ mode }) => {
+      await core.setWriteMode(ui(), mode)
+      return core.mcpStatus(ui())
+    },
+    'mcp:config': () => mcpConfig(ctx.mcpServerPath, ctx.dbPath),
+    'mcp:pending': () => core.listPendingChanges(ui()),
+    'mcp:approve': ({ id }) => core.approvePendingChange(ui(), id),
+    'mcp:approveAll': () => core.approveAllPending(ui()),
+    'mcp:reject': ({ id }) => core.rejectPendingChange(ui(), id),
+    'mcp:activity': () => core.mcpActivity(ui()),
+    'mcp:changes': ({ id }) => core.changesInBatch(ui(), id),
+    'mcp:undo': (target) => core.undoMcp(ui(), target),
+
     'export:json': async (_input, sender) => {
       const path = await saveDialog(sender, {
         title: 'Export All Data as JSON',
@@ -382,6 +407,23 @@ export function registerIpc(ctx: IpcContext): void {
         noticeChanges()
       }
     })
+  }
+}
+
+/** The client config shown in the MCP screen (PLAN.md section 5). */
+function mcpConfig(serverPath: string, dbPath: string): McpConfigInfo {
+  const config = {
+    mcpServers: {
+      'uni-tracker': { command: 'node', args: [serverPath], env: { TRACKER_DB: dbPath } },
+    },
+  }
+  const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
+  return {
+    serverPath,
+    serverBuilt: existsSync(serverPath),
+    dbPath,
+    snippet: JSON.stringify(config, null, 2),
+    claudeCodeCommand: `claude mcp add uni-tracker --env TRACKER_DB=${q(dbPath)} -- node ${q(serverPath)}`,
   }
 }
 

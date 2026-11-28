@@ -7,6 +7,7 @@ export const CHANNELS = [
   'backup:restore',
   'backup:restoreFile',
   'shell:openExternal',
+  'clipboard:writeText',
   'programs:list',
   'programs:get',
   'programs:create',
@@ -88,7 +89,22 @@ export const CHANNELS = [
   'checklist:delete',
   'profile:get',
   'profile:update',
+  'history:forProgram',
+  'history:undo',
+  'mcp:status',
+  'mcp:setMode',
+  'mcp:config',
+  'mcp:pending',
+  'mcp:approve',
+  'mcp:approveAll',
+  'mcp:reject',
+  'mcp:activity',
+  'mcp:changes',
+  'mcp:undo',
 ] as const
+
+/** Main → renderer event: another process (the MCP server) changed the database. */
+export const DATA_CHANGED_EVENT = 'db:changed'
 
 export type Channel = (typeof CHANNELS)[number]
 

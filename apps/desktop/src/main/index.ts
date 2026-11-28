@@ -9,6 +9,7 @@ import {
   syncDocumentChecklists,
   eventViews,
   getSetting,
+  mcpStatus,
   openTracker,
   partTitle,
   reminderSource,
@@ -18,7 +19,9 @@ import {
   type Ctx,
   type DueReminder,
 } from '@uni/core'
-import type { ReminderSettings } from '../shared/ipc.ts'
+import { DATA_CHANGED_EVENT } from '../shared/channels.ts'
+import type { Navigation, ReminderSettings } from '../shared/ipc.ts'
+import { watchExternalChanges } from './externalChanges.ts'
 import { registerIpc, type DbHolder } from './ipc.ts'
 import { createLiveCalendar } from './liveCalendar.ts'
 import { createReminderScheduler, type FiredStore } from './reminders.ts'
@@ -32,8 +35,8 @@ const hasAppIcon = existsSync(appIcon)
 /** The open database; restoring a backup swaps the connection inside. */
 let holder: DbHolder | null = null
 let mainWindow: BrowserWindow | null = null
-/** Program a clicked notification wants opened; the renderer collects it on focus. */
-let pendingNavigation: { programId: string } | null = null
+/** Screen a clicked notification wants opened; the renderer collects it on focus. */
+let pendingNavigation: Navigation = null
 /** More reminders than this at once become one summary notification. */
 const MAX_SEPARATE_NOTIFICATIONS = 3
 
@@ -78,9 +81,9 @@ function hardenContents(): void {
   })
 }
 
-/** Shows the window (re-creating it after it was closed), optionally opening a program. */
-function focusApp(programId?: string): void {
-  if (programId) pendingNavigation = { programId }
+/** Shows the window (re-creating it after it was closed), optionally opening a screen. */
+function focusApp(to?: Navigation): void {
+  if (to) pendingNavigation = to
   const win = mainWindow ?? createWindow()
   if (win.isMinimized()) win.restore()
   win.show()
@@ -103,7 +106,7 @@ function showReminders(due: DueReminder[]): void {
   for (const d of due) {
     const text = reminderText(d.event, d.part, d.daysBefore)
     const n = new Notification({ title: text.title, body: text.body })
-    n.on('click', () => focusApp(d.event.programId ?? undefined))
+    n.on('click', () => focusApp(d.event.programId ? { programId: d.event.programId } : null))
     n.show()
   }
 }
@@ -190,6 +193,38 @@ void app.whenReady().then(async () => {
     notificationsSupported: Notification.isSupported(),
   })
 
+  // Built MCP server next to this app in the repo (apps/mcp/dist); packaging (phase 6) moves it.
+  const mcpServerPath = join(app.getAppPath(), '..', 'mcp', 'dist', 'index.js')
+
+  const onDataChanged = () => {
+    liveCalendar.schedule()
+    void scheduler.tick().catch((err: unknown) => console.error('[reminders]', err))
+  }
+
+  // Writes by the MCP server: refresh the renderer, the live calendar and
+  // reminders, and tell me when a change is waiting for approval.
+  let lastPending = (await mcpStatus(ui())).pending
+  const external = watchExternalChanges(
+    () => db.tracker,
+    () => {
+      onDataChanged()
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send(DATA_CHANGED_EVENT)
+      void mcpStatus(ui())
+        .then(async ({ pending }) => {
+          const more = pending > lastPending
+          lastPending = pending
+          if (!more || !Notification.isSupported() || !(await notificationsEnabled())) return
+          const n = new Notification({
+            title: 'MCP change waiting for approval',
+            body: `${pending} change${pending === 1 ? '' : 's'} from an MCP client to review.`,
+          })
+          n.on('click', () => focusApp({ screen: 'mcp' }))
+          n.show()
+        })
+        .catch((err: unknown) => console.error('[mcp]', err))
+    },
+  )
+
   registerIpc({
     db: holder,
     dbPath,
@@ -199,9 +234,10 @@ void app.whenReady().then(async () => {
     launchBackup,
     isTrustedSender: (event: IpcMainInvokeEvent) => isAppUrl(event.senderFrame?.url),
     onDataChanged: () => {
-      liveCalendar.schedule()
-      void scheduler.tick().catch((err: unknown) => console.error('[reminders]', err))
+      onDataChanged()
+      void mcpStatus(ui()).then((s) => (lastPending = s.pending))
     },
+    mcpServerPath,
     liveCalendar: {
       info: liveCalendar.info,
       reveal: () => shell.showItemInFolder(liveCalendar.info().path),
@@ -230,9 +266,11 @@ void app.whenReady().then(async () => {
 
   await liveCalendar.write().catch((err: unknown) => console.error('[live calendar]', err))
   scheduler.start()
+  external.start()
   app.on('will-quit', () => {
     scheduler.stop()
     liveCalendar.stop()
+    external.stop()
   })
 
   createWindow()
