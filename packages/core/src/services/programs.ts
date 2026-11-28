@@ -21,6 +21,7 @@ import {
   type FieldFilter,
 } from '../shared/schemas.ts'
 import { CoreError, db, logChange, notFound, now, write, type Ctx } from './context.ts'
+import { eligibilityFor } from './profile.ts'
 
 // ── Programs ───────────────────────────────────────────────────────────────
 
@@ -129,6 +130,12 @@ export async function listPrograms(ctx: Ctx, raw: unknown = {}): Promise<Program
     .orderBy(asc(program.university), asc(program.programName))
   const ids = programs.map((p) => p.id)
   const [values, ranks] = await Promise.all([liveValues(ctx, ids), liveRankings(ctx, ids)])
+  const eligibility = await eligibilityFor(
+    ctx,
+    values
+      .filter((v) => v.definition.type === 'test_requirement')
+      .map((v) => ({ programId: v.value.programId, key: v.definition.key, value: v.value.value })),
+  )
 
   return programs.map((p) => {
     const mine = values.filter((v) => v.value.programId === p.id)
@@ -140,6 +147,7 @@ export async function listPrograms(ctx: Ctx, raw: unknown = {}): Promise<Program
         .filter((v) => v.value.value !== null && (!v.value.verified || v.value.isEstimated))
         .map((v) => v.definition.key),
       fieldTags: mine.flatMap((v) => fieldTags(v.definition, v.value.value)),
+      eligibility: eligibility.get(p.id) ?? {},
     }
   })
 }
@@ -178,11 +186,18 @@ export async function getProgram(ctx: Ctx, id: string): Promise<ProgramDetail> {
       )
       .orderBy(asc(programTemplate.appliedAt), asc(sql`program_template.rowid`)),
   ])
+  const eligibility = await eligibilityFor(
+    ctx,
+    fields
+      .filter((f) => f.definition.type === 'test_requirement')
+      .map((f) => ({ programId: id, key: f.definition.key, value: f.value.value })),
+  )
   return {
     program: p,
     rankings,
     fields,
     fieldTags: fields.flatMap((f) => fieldTags(f.definition, f.value.value)),
+    eligibility: eligibility.get(id) ?? {},
     checklist,
     dates,
     templates: templates.map((t) => ({

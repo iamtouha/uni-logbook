@@ -237,7 +237,11 @@ describe('Phase 1 done-when scenario', () => {
     const bValues = Object.fromEntries(bAfter.fields.map((x) => [x.definition.key, x.value.value]))
     expect(bValues).toMatchObject({ gre: 'optional', lor_count: 4, tier: 'medium' })
     expect(bAfter.fields.find((x) => x.definition.key === 'gre')?.value.verified).toBe(false)
-    expect(bAfter.checklist.map((c) => c.title)).toEqual(['Draft research proposal'])
+    // The document requirement adds its own item (Phase 4), the template its manual one.
+    expect(bAfter.checklist.map((c) => c.title)).toEqual([
+      'Research proposal',
+      'Draft research proposal',
+    ])
     expect(bAfter.dates[0]).toMatchObject({
       kind: 'final_deadline',
       time: '23:59',

@@ -340,13 +340,23 @@ export const dateEvent = sqliteTable(
 
 export type TestScore = {
   test: string
-  overall?: number
-  bands?: Record<string, number>
-  takenOn?: string
-  expiresOn?: string
+  overall?: number | null
+  bands?: Record<string, number> | null
+  takenOn?: string | null
+  expiresOn?: string | null
 }
-export type Gpa = { value: number; scale: number; institution?: string; note?: string }
-export type DegreeHeld = { degree: string; institution?: string; year?: number; field?: string }
+export type Gpa = {
+  value: number
+  scale: number
+  institution?: string | null
+  note?: string | null
+}
+export type DegreeHeld = {
+  degree: string
+  institution?: string | null
+  year?: number | null
+  field?: string | null
+}
 
 /** Single row (id 'me'). */
 export const myProfile = sqliteTable(

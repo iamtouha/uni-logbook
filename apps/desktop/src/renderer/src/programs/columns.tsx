@@ -10,6 +10,7 @@ import {
 } from '@uni/core/shared'
 import type { ReactNode } from 'react'
 import { mutate } from '../lib/api.ts'
+import { EligibilityBadge } from '../lib/people.tsx'
 import { FUNDING_LABELS, LEVEL_LABELS, STAGE_LABELS, TYPE_LABELS } from '../lib/labels.ts'
 import { Badge, Tag } from '../ui/controls.tsx'
 
@@ -182,8 +183,10 @@ export function fieldColumn(def: FieldDefinition): ColumnSpec {
       const v = p.values[def.key]
       if (!(def.key in p.values)) return null
       const text = formatFieldValue(def, v)
+      const eligibility = p.eligibility[def.key]
       return (
         <span className="inline-flex min-w-0 items-center gap-1">
+          {eligibility && <EligibilityBadge e={eligibility} short />}
           <span className="truncate">{text || <span className="text-ink-3">—</span>}</span>
           {text && p.unverified.includes(def.key) && (
             <span title="Not verified" className="size-1.5 shrink-0 rounded-full bg-[#c98a2b]" />

@@ -6,6 +6,7 @@ import {
   countdownText,
   createBackup,
   ensureStarterTemplate,
+  syncDocumentChecklists,
   eventViews,
   getSetting,
   openTracker,
@@ -168,6 +169,8 @@ void app.whenReady().then(async () => {
   holder = { tracker }
   // Optional neutral starter, created once per database ("Basic application").
   await ensureStarterTemplate({ tracker, actor: 'import', clientName: 'starter' })
+  // Checklist items for document requirements saved before checklists existed.
+  await syncDocumentChecklists({ tracker, actor: 'ui' })
 
   const db = holder
   const ui = (): Ctx => ({ tracker: db.tracker, actor: 'ui' })

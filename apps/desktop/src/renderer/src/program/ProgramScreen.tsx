@@ -14,8 +14,11 @@ import {
   ToolbarTitle,
 } from '../ui/controls.tsx'
 import { IconBack, IconExternal, IconTrash } from '../ui/icons.tsx'
+import { Checklist } from './Checklist.tsx'
 import { Dates } from './Dates.tsx'
+import { Letters } from './Letters.tsx'
 import { Overview } from './Overview.tsx'
+import { People } from './People.tsx'
 import { Requirements } from './Requirements.tsx'
 
 export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: ProgramTab }) {
@@ -104,7 +107,16 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
               value: 'requirements',
               label: `Requirements ${d.fields.length ? d.fields.length : ''}`,
             },
-            { value: 'dates', label: `Dates ${d.dates.length ? d.dates.length : ''}` },
+            {
+              value: 'dates',
+              label: `Dates ${d.dates.filter((x) => x.kind !== 'follow_up').length || ''}`,
+            },
+            { value: 'people', label: 'People' },
+            { value: 'letters', label: 'Letters' },
+            {
+              value: 'checklist',
+              label: `Checklist ${d.checklist.length ? `${d.checklist.filter((c) => c.status === 'done').length}/${d.checklist.filter((c) => c.status !== 'not_needed').length}` : ''}`,
+            },
           ]}
         />
       </div>
@@ -114,6 +126,12 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
           <Overview key={p.updatedAt} detail={d} />
         ) : tab === 'dates' ? (
           <Dates programId={id} />
+        ) : tab === 'people' ? (
+          <People programId={id} />
+        ) : tab === 'letters' ? (
+          <Letters programId={id} />
+        ) : tab === 'checklist' ? (
+          <Checklist detail={d} />
         ) : (
           <div className="min-h-full bg-white">
             <Requirements detail={d} onApply={() => setSheet('apply')} />

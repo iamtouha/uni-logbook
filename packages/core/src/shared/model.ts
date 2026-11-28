@@ -2,17 +2,23 @@
 import type {
   changeLog,
   checklistItem,
+  contact,
   dateEvent,
   fieldDefinition,
   fieldValue,
+  letterRequest,
+  myProfile,
+  outreach,
   program,
   programTemplate,
   ranking,
+  recommender,
   requirementTemplate,
   savedView,
 } from '../db/schema.ts'
 import type { Countdown, Moment, UnverifiedReason, Urgency } from '../dates.ts'
-import type { Stage } from '../enums.ts'
+import type { DateEventKind, ReplyStatus, Stage } from '../enums.ts'
+import type { Eligibility } from './eligibility.ts'
 import type { ApplyPlan } from './templatePlan.ts'
 
 export type Program = typeof program.$inferSelect
@@ -25,6 +31,11 @@ export type ChecklistItem = typeof checklistItem.$inferSelect
 export type DateEvent = typeof dateEvent.$inferSelect
 export type SavedView = typeof savedView.$inferSelect
 export type ChangeLogRow = typeof changeLog.$inferSelect
+export type Contact = typeof contact.$inferSelect
+export type Outreach = typeof outreach.$inferSelect
+export type Recommender = typeof recommender.$inferSelect
+export type LetterRequest = typeof letterRequest.$inferSelect
+export type Profile = typeof myProfile.$inferSelect
 
 /** One row of the Programs table. */
 export type ProgramListItem = Program & {
@@ -35,6 +46,8 @@ export type ProgramListItem = Program & {
   unverified: string[]
   /** `key:value` chips from fields marked show_as_tag. */
   fieldTags: string[]
+  /** Eligibility of each test_requirement value, by field key. */
+  eligibility: Record<string, Eligibility>
 }
 
 export type ProgramField = {
@@ -47,6 +60,8 @@ export type ProgramDetail = {
   rankings: Ranking[]
   fields: ProgramField[]
   fieldTags: string[]
+  /** Eligibility of each test_requirement value, by field key. */
+  eligibility: Record<string, Eligibility>
   checklist: ChecklistItem[]
   dates: DateEvent[]
   templates: {
@@ -129,6 +144,8 @@ export type CalendarData = {
   homeTimezone: string
   today: string
   events: EventView[]
+  /** Warnings to mark on events: overdue follow-ups, missing letters at a deadline. */
+  warnings: { eventId: string; kind: 'overdue_follow_up' | 'missing_letters'; text: string }[]
 }
 
 /** One dated row on the dashboard: an event's start, or a window's close. */
@@ -161,5 +178,82 @@ export type Dashboard = {
     /** Programs with unverified or estimated requirement values. */
     fields: { programId: string; university: string; programName: string; labels: string[] }[]
   }
+  /** Emails still waiting for a reply whose follow-up date has passed. */
+  overdueFollowUps: OutreachView[]
+  /** Programs short of letters within 14 days of their earliest deadline. */
+  missingLetters: MissingLetters[]
   programCount: number
+}
+
+// ── Outreach, letters, checklist ───────────────────────────────────────────
+
+export type ProgramRef = Pick<Program, 'id' | 'university' | 'programName' | 'department'>
+
+export type OutreachView = Outreach & {
+  contact: Pick<Contact, 'id' | 'name' | 'email' | 'role' | 'labName'>
+  program: ProgramRef | null
+  /** Home-zone days until the follow-up (negative = overdue); null without one. */
+  followUpDaysLeft: number | null
+  overdue: boolean
+}
+
+export type OutreachList = {
+  today: string
+  followUpDays: number
+  items: OutreachView[]
+  /** Counts by reply status, over every email (not just the filtered ones). */
+  counts: Record<ReplyStatus, number>
+  overdue: number
+}
+
+export type ContactView = Contact & {
+  programs: ProgramRef[]
+  /** Newest first. */
+  outreach: OutreachView[]
+}
+
+export type ProgramPeople = {
+  today: string
+  followUpDays: number
+  /** Contacts linked to the program, or written to about it. */
+  contacts: ContactView[]
+}
+
+/** A program's earliest upcoming deadline. */
+export type DeadlineRef = {
+  eventId: string
+  kind: DateEventKind
+  label: string | null
+  /** As published, in the university's zone. */
+  date: string
+  timezone: string
+  /** Home-zone days from today. */
+  daysLeft: number
+}
+
+export type MissingLetters = ProgramRef & {
+  required: number
+  received: number
+  deadline: DeadlineRef
+}
+
+export type LetterView = LetterRequest & {
+  recommender: Pick<Recommender, 'id' | 'name' | 'email' | 'relation'>
+  program: ProgramRef
+}
+
+export type RecommenderView = Recommender & {
+  letters: LetterView[]
+}
+
+export type ProgramLetters = {
+  today: string
+  /** Key of the count field that says how many letters are needed. */
+  countField: string
+  /** null = the program has no value for that field. */
+  required: number | null
+  received: number
+  deadline: DeadlineRef | null
+  missing: boolean
+  letters: LetterView[]
 }

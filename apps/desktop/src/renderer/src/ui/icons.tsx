@@ -130,3 +130,23 @@ export const IconBell = (p: P) => (
     <path d="M10 20.5a2 2 0 0 0 4 0" />
   </Svg>
 )
+export const IconMail = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
+  </Svg>
+)
+export const IconPeople = (p: P) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3 19.5c.6-3.3 3-5.2 6-5.2s5.4 1.9 6 5.2" />
+    <circle cx="17" cy="9" r="2.4" />
+    <path d="M16.5 14.4c2.3.3 3.9 1.9 4.5 4.6" />
+  </Svg>
+)
+export const IconWarning = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 4 2.8 19.5h18.4Z" />
+    <path d="M12 10v4.2M12 17.2v.1" />
+  </Svg>
+)

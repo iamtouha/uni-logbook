@@ -3,12 +3,14 @@ import {
   FIELD_TYPE_LABELS,
   fieldTags,
   formatFieldValue,
+  type Eligibility,
   type ProgramDetail,
   type ProgramField,
 } from '@uni/core/shared'
 import { ValueEditor } from '../fields/ValueEditor.tsx'
 import { FieldSheet } from '../fields/FieldSheet.tsx'
 import { errorMessage, mutate, useQuery } from '../lib/api.ts'
+import { EligibilityBadge } from '../lib/people.tsx'
 import { PushSheet } from '../templates/TemplateSheets.tsx'
 import {
   Badge,
@@ -38,7 +40,15 @@ function hostOf(url: string): string {
   }
 }
 
-function RequirementRow({ f, programId }: { f: ProgramField; programId: string }) {
+function RequirementRow({
+  f,
+  programId,
+  eligibility,
+}: {
+  f: ProgramField
+  programId: string
+  eligibility?: Eligibility
+}) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState<unknown>(f.value.value)
   const [sourceUrl, setSourceUrl] = useState(f.value.sourceUrl ?? '')
@@ -96,6 +106,14 @@ function RequirementRow({ f, programId }: { f: ProgramField; programId: string }
             </span>
           ))}
           {f.value.note && <span className="text-xs text-ink-3">{f.value.note}</span>}
+          {eligibility && (
+            <span className="flex flex-wrap items-center gap-1.5 text-xs">
+              <EligibilityBadge e={eligibility} />
+              {eligibility.reasons.length > 0 && (
+                <span className="text-ink-3">{eligibility.reasons.join('; ')}</span>
+              )}
+            </span>
+          )}
         </span>
         <span className="truncate pt-px">
           {f.value.sourceUrl ? (
@@ -303,6 +321,7 @@ export function Requirements({ detail, onApply }: { detail: ProgramDetail; onApp
                   key={`${f.value.id}:${f.value.updatedAt}`}
                   f={f}
                   programId={detail.program.id}
+                  eligibility={detail.eligibility[f.definition.key]}
                 />
               ))}
             </section>

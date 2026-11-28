@@ -11,6 +11,7 @@ import {
 } from '../shared/schemas.ts'
 import { CoreError, db, logChange, notFound, now, write, type Ctx } from './context.ts'
 import { requireProgram } from './programs.ts'
+import { dropFieldItems, syncDocumentItem } from './checklist.ts'
 
 // ── Definitions ────────────────────────────────────────────────────────────
 
@@ -133,6 +134,7 @@ export async function deleteField(ctx: Ctx, id: string): Promise<void> {
       .where(eq(fieldDefinition.id, id))
       .returning()
     await logChange(ctx, 'field_definition', id, 'delete', before, after)
+    if (before.type === 'document') await dropFieldItems(ctx, id)
   })
 }
 
@@ -216,6 +218,7 @@ export async function upsertValue(ctx: Ctx, w: ValueWrite): Promise<FieldValueRo
       .where(eq(fieldValue.id, before.id))
       .returning()
     await logChange(ctx, 'field_value', before.id, 'update', before, after)
+    await syncDocumentItem(ctx, def, after!, before.value)
     return after!
   }
   const [row] = await db(ctx)
@@ -223,6 +226,7 @@ export async function upsertValue(ctx: Ctx, w: ValueWrite): Promise<FieldValueRo
     .values({ programId: w.programId, fieldId: w.fieldId, ...set })
     .returning()
   await logChange(ctx, 'field_value', row!.id, 'create', null, row)
+  await syncDocumentItem(ctx, def, row!, null)
   return row!
 }
 
@@ -257,6 +261,8 @@ export async function detachField(ctx: Ctx, raw: unknown): Promise<void> {
       .where(eq(fieldValue.id, before.id))
       .returning()
     await logChange(ctx, 'field_value', before.id, 'delete', before, after)
+    const def = await db(ctx).select().from(fieldDefinition).where(eq(fieldDefinition.id, fieldId))
+    if (def[0]) await syncDocumentItem(ctx, def[0], after!, before.value)
   })
 }
 

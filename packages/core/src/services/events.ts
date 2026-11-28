@@ -39,6 +39,8 @@ import {
   RescheduleDateEvent,
 } from '../shared/schemas.ts'
 import { CoreError, db, logChange, notFound, now, write, type Ctx } from './context.ts'
+import { missingLetters } from './letters.ts'
+import { overdueFollowUps } from './outreach.ts'
 import { listPrograms, requireProgram } from './programs.ts'
 import { homeTimezone } from './settings.ts'
 
@@ -255,7 +257,27 @@ export async function listProgramDates(ctx: Ctx, programId: string): Promise<Pro
 /** Every live event, for the calendar (filters and colours are applied on screen). */
 export async function listCalendarEvents(ctx: Ctx): Promise<CalendarData> {
   const { homeTz, today, views } = await loadViews(ctx)
-  return { homeTimezone: homeTz, today, events: views }
+  const [overdue, missing] = await Promise.all([overdueFollowUps(ctx), missingLetters(ctx)])
+  const overdueIds = new Set(overdue.map((o) => o.id))
+  const warnings: CalendarData['warnings'] = []
+  for (const v of views) {
+    if (v.kind === 'follow_up' && v.outreachId && overdueIds.has(v.outreachId)) {
+      const days = -v.daysLeft
+      warnings.push({
+        eventId: v.id,
+        kind: 'overdue_follow_up',
+        text: `Overdue follow-up (${days} ${days === 1 ? 'day' : 'days'})`,
+      })
+    }
+  }
+  for (const m of missing) {
+    warnings.push({
+      eventId: m.deadline.eventId,
+      kind: 'missing_letters',
+      text: `Missing letters: ${m.received} of ${m.required} in`,
+    })
+  }
+  return { homeTimezone: homeTz, today, events: views, warnings }
 }
 
 /** Live events by id (for the .ics export of what the calendar shows). */
@@ -353,6 +375,8 @@ export async function dashboard(ctx: Ctx, raw: unknown = {}): Promise<Dashboard>
       labels: p.unverified.map((k) => labels.get(k) ?? k),
     }))
 
+  const [overdue, missing] = await Promise.all([overdueFollowUps(ctx), missingLetters(ctx)])
+
   return {
     homeTimezone: homeTz,
     today,
@@ -368,6 +392,8 @@ export async function dashboard(ctx: Ctx, raw: unknown = {}): Promise<Dashboard>
     tagField: chosen?.key ?? null,
     tagCounts,
     unverified: { dates: unverifiedDates, fields: unverifiedFields },
+    overdueFollowUps: overdue,
+    missingLetters: missing,
     programCount: list.length,
   }
 }

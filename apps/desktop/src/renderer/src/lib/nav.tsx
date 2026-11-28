@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 
-export type ProgramTab = 'overview' | 'requirements' | 'dates'
+export type ProgramTab = 'overview' | 'requirements' | 'dates' | 'people' | 'letters' | 'checklist'
 export type LibraryTab = 'templates' | 'fields'
 
 export type Route =
   | { name: 'dashboard' }
   | { name: 'calendar' }
   | { name: 'programs'; viewId?: string }
+  | { name: 'outreach'; outreachId?: string }
+  | { name: 'recommenders' }
   | { name: 'program'; id: string; tab?: ProgramTab }
   | { name: 'library'; tab?: LibraryTab; templateId?: string }
   | { name: 'database' }

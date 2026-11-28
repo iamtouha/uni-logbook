@@ -56,6 +56,8 @@ type Filters = {
 type Part = 'start' | 'end' | 'span'
 type Pending = { info: EventDropArg; event: EventView; part: Part; days: number; minutes: number }
 
+const WARNING_COLOR = '#d93025'
+
 function matches(e: EventView, f: Filters, part: 'start' | 'end' | 'span'): boolean {
   const p = e.program
   if (f.country && p?.country !== f.country) return false
@@ -127,21 +129,24 @@ export function CalendarScreen() {
       const i = v === undefined ? undefined : optionIndex.get(v)
       return i === undefined ? NO_VALUE_COLOR : OPTION_PALETTE[i % OPTION_PALETTE.length]!
     }
+    const warnings = new Map((data?.warnings ?? []).map((w) => [w.eventId, w]))
     const inputs: EventInput[] = []
     const visible = new Set<string>()
     const inRange = (from: string, to = from) => !range || (from < range.end && to >= range.start)
     for (const e of data?.events ?? []) {
-      const color = colorOf(e)
+      const warning = warnings.get(e.id)
+      const color = warning ? WARNING_COLOR : colorOf(e)
       const who = e.program ? ` · ${e.program.university}` : ''
-      const mark = e.isEstimated ? '~ ' : ''
+      const mark = `${warning ? '⚠ ' : ''}${e.isEstimated ? '~ ' : ''}`
       const base = {
-        backgroundColor: `${color}26`,
+        backgroundColor: warning ? '#fdeaea' : `${color}26`,
         borderColor: color,
-        textColor: '#1d1d1f',
+        textColor: warning ? '#a1201a' : '#1d1d1f',
         classNames: cx(
           'uni-event',
           e.timezoneAssumed && 'is-tz-assumed',
           e.unverified.length > 0 && 'is-unverified',
+          warning && 'has-warning',
         ).split(' '),
       }
       const push = (part: Part, input: EventInput, from: string, to?: string) => {
@@ -193,6 +198,7 @@ export function CalendarScreen() {
     return { inputs, visibleIds: [...visible] }
   }, [data, filters, spans, colorField, range])
 
+  const warningOf = (id: string) => data?.warnings.find((w) => w.eventId === id)?.kind
   const api = () => cal.current?.getApi()
   const byId = useMemo(() => new Map((data?.events ?? []).map((e) => [e.id, e])), [data])
 
@@ -393,7 +399,22 @@ export function CalendarScreen() {
             eventDrop={onDrop}
             eventClick={(arg) => {
               const e = byId.get((arg.event.extendedProps as { eventId: string }).eventId)
-              if (e?.programId) nav.go({ name: 'program', id: e.programId, tab: 'dates' })
+              if (!e) return
+              if (e.outreachId) nav.go({ name: 'outreach', outreachId: e.outreachId })
+              else if (e.programId)
+                nav.go({
+                  name: 'program',
+                  id: e.programId,
+                  tab:
+                    e.letterRequestId || warningOf(e.id) === 'missing_letters'
+                      ? 'letters'
+                      : 'dates',
+                })
+            }}
+            eventDidMount={(arg) => {
+              const id = (arg.event.extendedProps as { eventId: string }).eventId
+              const w = data?.warnings.find((x) => x.eventId === id)
+              if (w) arg.el.title = w.text
             }}
             eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
@@ -532,8 +553,10 @@ function Legend({ colorField, homeTz }: { colorField: FieldDefinition | null; ho
           'scholarship_deadline',
           'interview',
           'decision_expected',
+          'follow_up',
         ] as DateEventKind[]
       ).map((k) => ({ label: DATE_KIND_LABELS[k], color: KIND_COLORS[k] }))
+  entries.push({ label: '⚠ Overdue follow-up · missing letters', color: WARNING_COLOR })
   return (
     <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-t border-[#e5e5ea] bg-[#fafafb] px-4 text-[11px] whitespace-nowrap text-ink-2">
       {entries.map((e) => (

@@ -81,14 +81,8 @@ export function DashboardScreen() {
           >
             <Tiles d={d} />
             <OpensThisMonth d={d} />
-            <Placeholder title="Overdue Follow-ups">
-              Arrives with outreach tracking (Phase 4): emails whose follow-up date has passed
-              without a reply.
-            </Placeholder>
-            <Placeholder title="Missing Letters">
-              Arrives with recommendation letters (Phase 4): programs with fewer letters in than
-              their letter count, two weeks before the deadline.
-            </Placeholder>
+            <OverdueFollowUps d={d} />
+            <MissingLetters d={d} />
             <Pipeline d={d} onTagField={pickTagField} />
           </aside>
         </div>
@@ -177,7 +171,14 @@ function Upcoming({ d }: { d: Dashboard }) {
                   key={`${e.id}-${i.part}`}
                   type="button"
                   onClick={() =>
-                    e.programId && nav.go({ name: 'program', id: e.programId, tab: 'dates' })
+                    e.outreachId
+                      ? nav.go({ name: 'outreach', outreachId: e.outreachId })
+                      : e.programId &&
+                        nav.go({
+                          name: 'program',
+                          id: e.programId,
+                          tab: e.letterRequestId ? 'letters' : 'dates',
+                        })
                   }
                   className="flex w-full items-start gap-3 border-b border-[#efeff2] px-4 py-2 text-left hover:bg-[#f2f5fd]"
                 >
@@ -326,8 +327,22 @@ function Tiles({ d }: { d: Dashboard }) {
         tone={n && n.countdown.days <= 7 ? '#a04800' : undefined}
         sub={n?.program ? `${n.program.university}` : 'None upcoming'}
       />
-      <Tile label="Overdue follow-ups" value="—" sub="Phase 4" />
-      <Tile label="Missing letters" value="—" sub="Phase 4" />
+      <Tile
+        label="Overdue follow-ups"
+        value={d.overdueFollowUps.length}
+        tone={d.overdueFollowUps.length ? '#a1201a' : undefined}
+        sub={d.overdueFollowUps.length ? 'No reply yet' : 'All caught up'}
+      />
+      <Tile
+        label="Missing letters"
+        value={d.missingLetters.reduce((n, m) => n + (m.required - m.received), 0)}
+        tone={d.missingLetters.length ? '#a1201a' : undefined}
+        sub={
+          d.missingLetters.length
+            ? `${d.missingLetters.length} ${d.missingLetters.length === 1 ? 'program' : 'programs'}`
+            : 'None due in 14 days'
+        }
+      />
       <Tile
         label="Unverified"
         value={unverified}
@@ -358,12 +373,78 @@ function Panel({
   )
 }
 
-function Placeholder({ title, children }: { title: string; children: ReactNode }) {
+function OverdueFollowUps({ d }: { d: Dashboard }) {
+  const nav = useNav()
   return (
-    <Panel title={title} actions={<Badge tone="gray">Phase 4</Badge>}>
-      <p className="m-0 rounded-lg border border-dashed border-[#c9c9ce] px-3 py-2.5 text-xs text-ink-3">
-        {children}
-      </p>
+    <Panel
+      title="Overdue Follow-ups"
+      actions={
+        d.overdueFollowUps.length > 0 && <Badge tone="red">{d.overdueFollowUps.length}</Badge>
+      }
+    >
+      {d.overdueFollowUps.length === 0 ? (
+        <p className="m-0 text-xs text-ink-3">No emails waiting past their follow-up date.</p>
+      ) : (
+        <div className="flex flex-col rounded-lg border border-[#e5e5ea] bg-white">
+          {d.overdueFollowUps.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              onClick={() => nav.go({ name: 'outreach', outreachId: o.id })}
+              className="flex flex-col border-b border-[#efeff2] px-3 py-2 text-left last:border-b-0 hover:bg-[#f2f5fd]"
+            >
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate font-medium">{o.contact.name}</span>
+                <span className="shrink-0 text-xs font-semibold text-[#a1201a]">
+                  {-(o.followUpDaysLeft ?? 0)}d overdue
+                </span>
+              </span>
+              <span className="truncate text-xs text-ink-3">
+                {[o.program?.university, o.subject].filter(Boolean).join(' · ') ||
+                  `Sent ${o.sentAt}`}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function MissingLetters({ d }: { d: Dashboard }) {
+  const nav = useNav()
+  return (
+    <Panel
+      title="Missing Letters"
+      actions={d.missingLetters.length > 0 && <Badge tone="red">{d.missingLetters.length}</Badge>}
+    >
+      {d.missingLetters.length === 0 ? (
+        <p className="m-0 text-xs text-ink-3">
+          No program is short of letters within 14 days of its deadline.
+        </p>
+      ) : (
+        <div className="flex flex-col rounded-lg border border-[#e5e5ea] bg-white">
+          {d.missingLetters.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => nav.go({ name: 'program', id: m.id, tab: 'letters' })}
+              className="flex flex-col border-b border-[#efeff2] px-3 py-2 text-left last:border-b-0 hover:bg-[#f2f5fd]"
+            >
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate font-medium">{m.university}</span>
+                <span className="shrink-0 text-xs font-semibold text-[#a1201a] tabular-nums">
+                  {m.received} of {m.required} in
+                </span>
+              </span>
+              <span className="truncate text-xs text-ink-3">
+                {m.programName} · deadline{' '}
+                {m.deadline.daysLeft === 0 ? 'today' : `in ${m.deadline.daysLeft} days`}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </Panel>
   )
 }

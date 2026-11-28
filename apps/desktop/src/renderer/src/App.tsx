@@ -4,7 +4,9 @@ import { DashboardScreen } from './dashboard/DashboardScreen.tsx'
 import { DatabaseScreen } from './DatabaseScreen.tsx'
 import { call, useQuery } from './lib/api.ts'
 import { NavProvider, useNav, type Route } from './lib/nav.tsx'
+import { RecommendersScreen } from './letters/RecommendersScreen.tsx'
 import { LibraryScreen } from './library/LibraryScreen.tsx'
+import { OutreachScreen } from './outreach/OutreachScreen.tsx'
 import { ProgramScreen } from './program/ProgramScreen.tsx'
 import { ProgramsScreen } from './programs/ProgramsScreen.tsx'
 import { cx } from './ui/controls.tsx'
@@ -13,6 +15,8 @@ import {
   IconDatabase,
   IconGauge,
   IconLayers,
+  IconMail,
+  IconPeople,
   IconPrograms,
   IconView,
 } from './ui/icons.tsx'
@@ -55,6 +59,10 @@ function Screen() {
       return <ProgramsScreen viewId={route.viewId} />
     case 'program':
       return <ProgramScreen key={route.id} id={route.id} tab={route.tab} />
+    case 'outreach':
+      return <OutreachScreen key={route.outreachId ?? ''} outreachId={route.outreachId} />
+    case 'recommenders':
+      return <RecommendersScreen />
     case 'library':
       return <LibraryScreen tab={route.tab} templateId={route.templateId} />
     case 'database':
@@ -99,6 +107,7 @@ function Sidebar() {
   const { route } = useNav()
   const views = useQuery('views:list')
   const programs = useQuery('programs:list', {})
+  const outreach = useQuery('outreach:list', {})
   const isPrograms = (route.name === 'programs' && !route.viewId) || route.name === 'program'
 
   return (
@@ -131,6 +140,21 @@ function Sidebar() {
             count={programs.data?.length}
           >
             Programs
+          </NavItem>
+          <NavItem
+            to={{ name: 'outreach' }}
+            active={route.name === 'outreach'}
+            icon={<IconMail />}
+            count={outreach.data?.overdue || undefined}
+          >
+            Outreach
+          </NavItem>
+          <NavItem
+            to={{ name: 'recommenders' }}
+            active={route.name === 'recommenders'}
+            icon={<IconPeople />}
+          >
+            Recommenders
           </NavItem>
         </div>
         <div className="flex flex-col gap-px">

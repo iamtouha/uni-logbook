@@ -268,9 +268,10 @@ export async function saveTemplateFromProgram(
           : { key: f.definition.key },
       ),
       checklist: input.includeChecklist
-        ? detail.checklist.map((c) =>
-            c.link ? { title: c.title, link: c.link } : { title: c.title },
-          )
+        ? detail.checklist
+            // Items made from document requirements come back with those fields.
+            .filter((c) => !c.fieldValueId)
+            .map((c) => (c.link ? { title: c.title, link: c.link } : { title: c.title }))
         : [],
       dates: input.includeDates
         ? detail.dates

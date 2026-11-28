@@ -5,6 +5,7 @@ import { ImportSheet, openImportFile } from './import/ImportSheet.tsx'
 import { call, errorMessage, mutate, useQuery } from './lib/api.ts'
 import { useNav } from './lib/nav.tsx'
 import { Button, ConfirmSheet, Group, Toolbar, ToolbarTitle } from './ui/controls.tsx'
+import { ProfileGroup } from './settings/ProfileGroup.tsx'
 
 function formatBytes(n: number): string {
   return n < 1024 * 1024
@@ -138,7 +139,7 @@ export function DatabaseScreen() {
       <Toolbar>
         <ToolbarTitle
           title="Database"
-          subtitle="Reminders, local file, import and export, backups"
+          subtitle="Profile, reminders, local file, import and export, backups"
         />
         <Button
           disabled={!!busy || !i}
@@ -180,6 +181,7 @@ export function DatabaseScreen() {
                 {notice.text}
               </p>
             )}
+            <ProfileGroup />
             <RemindersGroup />
             <Group title="Database">
               <Row label="Status">

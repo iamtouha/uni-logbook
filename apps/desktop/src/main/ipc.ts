@@ -313,6 +313,35 @@ export function registerIpc(ctx: IpcContext): void {
     'reminders:setSettings': (patch) => ctx.reminders.set(patch),
     'reminders:test': () => ctx.reminders.test(),
 
+    'contacts:list': () => core.listContacts(ui()),
+    'contacts:create': (input) => core.createContact(ui(), input),
+    'contacts:update': (input) => core.updateContact(ui(), input),
+    'contacts:delete': ({ id }) => core.deleteContact(ui(), id),
+    'contacts:link': (input) => core.linkContact(ui(), input),
+    'contacts:unlink': (input) => core.unlinkContact(ui(), input),
+    'people:forProgram': ({ programId }) => core.programPeople(ui(), programId),
+
+    'outreach:list': (filter) => core.listOutreach(ui(), filter ?? {}),
+    'outreach:log': (input) => core.logOutreach(ui(), input),
+    'outreach:update': (input) => core.updateOutreach(ui(), input),
+    'outreach:delete': ({ id }) => core.deleteOutreach(ui(), id),
+
+    'recommenders:list': () => core.listRecommenders(ui()),
+    'recommenders:create': (input) => core.createRecommender(ui(), input),
+    'recommenders:update': (input) => core.updateRecommender(ui(), input),
+    'recommenders:delete': ({ id }) => core.deleteRecommender(ui(), id),
+    'letters:forProgram': ({ programId }) => core.programLetters(ui(), programId),
+    'letters:create': (input) => core.createLetterRequest(ui(), input),
+    'letters:update': (input) => core.updateLetterRequest(ui(), input),
+    'letters:delete': ({ id }) => core.deleteLetterRequest(ui(), id),
+
+    'checklist:create': (input) => core.createChecklistItem(ui(), input),
+    'checklist:update': (input) => core.updateChecklistItem(ui(), input),
+    'checklist:delete': ({ id }) => core.deleteChecklistItem(ui(), id),
+
+    'profile:get': () => core.getProfile(ui()),
+    'profile:update': (input) => core.updateProfile(ui(), input),
+
     'export:json': async (_input, sender) => {
       const path = await saveDialog(sender, {
         title: 'Export All Data as JSON',

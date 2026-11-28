@@ -7,8 +7,10 @@ import {
   DEGREE_LEVELS,
   FIELD_TYPES,
   FUNDING_MODELS,
+  LETTER_STATUSES,
   POLICY_VALUES,
   PROGRAM_TYPES,
+  REPLY_STATUSES,
   STAGES,
   TUITION_PERIODS,
   type FieldType,
@@ -446,9 +448,148 @@ export const CalendarExport = z.strictObject({
 
 export const DashboardInput = z.strictObject({ tagField: FieldKey.nullish() })
 
-// ── Checklist (template application adds items) ────────────────────────────
+// ── Checklist ──────────────────────────────────────────────────────────────
 
 export const ChecklistStatusSchema = z.enum(CHECKLIST_STATUSES)
+
+export const ChecklistItemCreate = z.strictObject({
+  programId: Id,
+  title: text(200).min(1, 'Name the item'),
+  status: ChecklistStatusSchema.optional(),
+  dueDate: IsoDate.nullish(),
+  link: HttpUrl.nullish(),
+})
+export type ChecklistItemCreate = z.input<typeof ChecklistItemCreate>
+
+/** Items made from a document requirement keep the requirement's title. */
+export const ChecklistItemUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject({
+    title: text(200).min(1, 'Name the item').optional(),
+    status: ChecklistStatusSchema.optional(),
+    dueDate: IsoDate.nullish(),
+    link: HttpUrl.nullish(),
+    sortOrder: z.int().optional(),
+  }),
+})
+
+// ── Contacts and outreach ──────────────────────────────────────────────────
+
+const contactFields = {
+  name: text(200).min(1, 'Name is required'),
+  email: optText(200),
+  role: optText(200),
+  profileUrl: HttpUrl.nullish(),
+  labName: optText(200),
+  labUrl: HttpUrl.nullish(),
+  researchFit: optText(5000),
+}
+
+export const ContactInput = z.strictObject({
+  ...contactFields,
+  /** Programs to link the new contact to. */
+  programIds: z.array(Id).max(50).optional(),
+})
+export type ContactInput = z.input<typeof ContactInput>
+export const ContactUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject(contactFields).partial(),
+})
+export const ContactLink = z.strictObject({ programId: Id, contactId: Id })
+
+const outreachFields = {
+  contactId: Id,
+  programId: Id.nullish(),
+  sentAt: IsoDate,
+  subject: optText(300),
+  summary: optText(5000),
+  replyStatus: z.enum(REPLY_STATUSES),
+  repliedAt: IsoDate.nullish(),
+  /** Defaults to sent date + the follow-up-days setting. */
+  followUpDue: IsoDate.nullish(),
+  nextStep: optText(500),
+}
+
+export const OutreachLog = z.strictObject({
+  ...outreachFields,
+  replyStatus: outreachFields.replyStatus.optional(),
+})
+export type OutreachLog = z.input<typeof OutreachLog>
+export const OutreachUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject(outreachFields).partial(),
+})
+export type OutreachUpdate = z.input<typeof OutreachUpdate>
+export const OutreachFilter = z.strictObject({
+  replyStatus: z.array(z.enum(REPLY_STATUSES)).optional(),
+  programId: Id.optional(),
+  contactId: Id.optional(),
+})
+
+// ── Recommenders and letters ───────────────────────────────────────────────
+
+const recommenderFields = {
+  name: text(200).min(1, 'Name is required'),
+  email: optText(200),
+  relation: optText(200),
+}
+export const RecommenderInput = z.strictObject(recommenderFields)
+export const RecommenderUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject(recommenderFields).partial(),
+})
+
+export const LetterRequestCreate = z.strictObject({
+  recommenderId: Id,
+  programId: Id,
+  requestedAt: IsoDate.nullish(),
+  status: z.enum(LETTER_STATUSES).optional(),
+  /** When to remind the recommender; creates a reminder date. */
+  reminderDue: IsoDate.nullish(),
+})
+export type LetterRequestCreate = z.input<typeof LetterRequestCreate>
+export const LetterRequestUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject({
+    requestedAt: IsoDate.nullish(),
+    status: z.enum(LETTER_STATUSES).optional(),
+    reminderDue: IsoDate.nullish(),
+  }),
+})
+
+// ── Profile ────────────────────────────────────────────────────────────────
+
+const Score = z.number().min(0).max(10_000)
+export const TestScoreInput = z.strictObject({
+  test: text(40).min(1, 'Name the test, e.g. IELTS'),
+  overall: Score.nullish(),
+  /** Band or section scores by name, e.g. { Writing: 6 }. */
+  bands: z.record(z.string().trim().min(1).max(20), Score).nullish(),
+  takenOn: IsoDate.nullish(),
+  expiresOn: IsoDate.nullish(),
+})
+export type TestScoreInput = z.infer<typeof TestScoreInput>
+
+export const GpaInput = z.strictObject({
+  value: z.number().min(0),
+  scale: z.number().positive(),
+  institution: optText(200),
+  note: optText(300),
+})
+export const DegreeHeldInput = z.strictObject({
+  degree: text(100).min(1, 'Name the degree'),
+  institution: optText(200),
+  year: z.int().min(1900).max(2200).nullish(),
+  field: optText(200),
+})
+
+export const ProfileUpdate = z.strictObject({
+  homeTimezone: Timezone.optional(),
+  testScores: z.array(TestScoreInput).max(30).optional(),
+  gpas: z.array(GpaInput).max(10).optional(),
+  degreesHeld: z.array(DegreeHeldInput).max(10).optional(),
+})
+export type ProfileUpdate = z.input<typeof ProfileUpdate>
 
 // ── Spreadsheet import ─────────────────────────────────────────────────────
 
