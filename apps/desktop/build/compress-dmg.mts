@@ -1,7 +1,8 @@
 // Re-compresses the .dmg files in release/ with LZMA (ULMO, macOS 10.15+):
 // about 18% smaller than electron-builder's bzip2, which is the best it offers.
 // The .blockmap files describe the old bytes (only auto-update uses them), so
-// they are removed. Does nothing on other platforms.
+// they are removed. The dmg sha512 in latest-mac.yml goes stale too; the updater
+// installs from the .zip, so nothing reads it. Does nothing on other platforms.
 import { execFileSync } from 'node:child_process'
 import { readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'

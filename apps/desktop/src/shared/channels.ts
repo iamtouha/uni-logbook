@@ -65,6 +65,10 @@ export const CHANNELS = [
   'reminders:getSettings',
   'reminders:setSettings',
   'reminders:test',
+  'updates:status',
+  'updates:check',
+  'updates:install',
+  'updates:setSettings',
   'contacts:list',
   'contacts:create',
   'contacts:update',
@@ -114,6 +118,9 @@ export const CHANNELS = [
 
 /** Main → renderer event: another process (the MCP server) changed the database. */
 export const DATA_CHANGED_EVENT = 'db:changed'
+
+/** Main → renderer event: the in-app update status changed (payload: UpdateStatus). */
+export const UPDATE_STATUS_EVENT = 'updates:changed'
 
 export type Channel = (typeof CHANNELS)[number]
 

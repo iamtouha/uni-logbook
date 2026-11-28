@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { DATA_CHANGED_EVENT, isChannel } from '../shared/channels.ts'
-import type { Api } from '../shared/ipc.ts'
+import { DATA_CHANGED_EVENT, isChannel, UPDATE_STATUS_EVENT } from '../shared/channels.ts'
+import type { Api, UpdateStatus } from '../shared/ipc.ts'
 
 // The only bridge into the renderer: a typed invoke restricted to known
 // channels. Inputs are validated again with zod in the main process.
@@ -13,6 +13,11 @@ const api: Api = {
     const handler = () => listener()
     ipcRenderer.on(DATA_CHANGED_EVENT, handler)
     return () => ipcRenderer.removeListener(DATA_CHANGED_EVENT, handler)
+  },
+  onUpdateStatus: (listener) => {
+    const handler = (_event: unknown, status: UpdateStatus) => listener(status)
+    ipcRenderer.on(UPDATE_STATUS_EVENT, handler)
+    return () => ipcRenderer.removeListener(UPDATE_STATUS_EVENT, handler)
   },
   platform: process.platform,
 }
