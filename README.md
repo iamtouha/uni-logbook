@@ -1,50 +1,186 @@
 # Uni Logbook
 
-A local-only desktop app (Electron, macOS and Windows) for tracking applications to academic programs: custom requirement fields and templates, a deadline calendar with reminders, outreach and recommendation letters, and an MCP server so Claude and other MCP clients can read and update the tracker. Everything stays in one SQLite file on your machine; the only network call is fetching exchange rates when you click Update Rates in Spending.
+A desktop app for macOS and Windows that tracks your applications to university programs: requirements, deadlines, professor outreach, recommendation letters, checklists, spending, CVs and documents. It includes an MCP server, so Claude and other MCP clients can read and update your tracker.
 
-See [PLAN.md](PLAN.md) for the design and [CLAUDE.md](CLAUDE.md) for development rules.
+Everything stays in one SQLite file on your computer. There is no account and no telemetry.
 
-## Develop
+- [Install](#install)
+- [Use](#use)
+- [Connect Claude (MCP)](#connect-claude-mcp)
+- [Your data](#your-data)
+- [License](#license)
 
-Needs Node 24.
+## Install
+
+Download the installer from the [latest release](https://github.com/iamtouha/uni-logbook/releases/latest).
+
+| OS                     | File                                      |
+| ---------------------- | ----------------------------------------- |
+| macOS (Apple silicon)  | `Uni-Logbook-<version>-mac-arm64.dmg`     |
+| Windows 10/11 (64-bit) | `Uni-Logbook-<version>-win-x64-setup.exe` |
+
+There is no build for Intel Macs.
+
+### macOS
+
+1. Open the `.dmg` and drag **Uni Logbook** into **Applications**.
+2. Open it from Applications.
+
+If macOS says the app cannot be opened or is damaged, the build is unsigned. Right-click the app and choose **Open**, or run:
 
 ```bash
-npm ci
-npm run dev
+xattr -dr com.apple.quarantine "/Applications/Uni Logbook.app"
 ```
 
-`npm test` runs the tests; `npm run lint` runs ESLint, Prettier and TypeScript.
+### Windows
 
-## Package
+Run the `-setup.exe`. If SmartScreen warns, choose **More info**, then **Run anyway**. The installer installs for your user only and lets you pick the folder.
 
-```bash
-npm run package
+### Updates
+
+The app checks GitHub Releases shortly after launch and every few hours. Turn this off under **Database → Updates → Check automatically**.
+
+- Windows downloads and installs updates in the app.
+- macOS installs updates in the app only for signed builds. Unsigned builds show that a new version exists and open its release page; download the new `.dmg` and replace the app.
+
+## Use
+
+Navigate with the sidebar, or press ⌘K (Ctrl+K on Windows) to open the command palette.
+
+### Set up
+
+1. **Database → Profile**: set your home time zone and add your test scores and GPAs. Deadlines are shown in your time zone; test requirements are checked against your scores.
+2. **Spending**: set your home currency, so totals show in one currency.
+3. **Fields & Templates**: define the requirements you care about as custom fields (text, number, date, money, select, policy, document and more). Group fields into templates, for example one per country or degree type, and apply a template to new programs.
+4. To tag programs, create a `select` field (for example `tier`) and turn on **Show as tag**. It then shows as a chip like `tier:high`.
+
+Nothing is built in for a country or degree: requirements come only from your fields and templates.
+
+### Track programs
+
+- **Programs**: a table of every program, with a column picker, sorting, filters on any field, inline edit, and saved views. Add one with **New Program**, or import a spreadsheet.
+- **Program detail**: tabs for overview, requirements, dates, people, letters, checklist, spending, CV, files and history. Each requirement value can carry a source link and a verified mark.
+- **Dates**: deadlines, application windows, interviews and other dates, each stored in the university's time zone.
+- **Calendar**: month, week and list views, with filters. Drag an event to move it. Export an `.ics` file, or turn on the live calendar file (**Database → Reminders**) and subscribe to it from your calendar app.
+- **Dashboard** and **Today**: what is due soon, overdue follow-ups, missing letters and unverified values.
+
+### People and letters
+
+- **Outreach**: emails to professors and staff, with reply status and next steps.
+- **Recommenders**: each recommender and every program they are writing for, with status.
+
+### Money, CVs and files
+
+- **Spending**: application fees, test fees and other expenses, paid or planned. **Update Rates** fetches exchange rates to total everything in your home currency.
+- **CV**: a master CV with sections and entries, tailored variants per program, and PDF export.
+- **Files**: every stored document (transcripts, statements, CVs). Drop files onto the window, link them to programs, and see which document requirements are still missing.
+
+### Reminders
+
+**Database → Reminders** turns on desktop notifications before each date, a morning digest, and opening at login so reminders still arrive.
+
+### Import, export and backups
+
+All under **Database**:
+
+- **Import a spreadsheet** (`.xlsx`): map columns to fields, preview, then import. Rows already in the tracker are skipped.
+- **Export programs** to `.xlsx` or CSV from any saved view in **Programs**, or **Export all data as JSON**.
+- **Backups**: one is made at each launch (the last 20 are kept). You can back up now or restore a backup.
+
+### Undo and Recently Deleted
+
+Every change is recorded in the program's **History**. Deleted items go to **Recently Deleted**, where you can restore them until they are removed after the number of days you set there.
+
+## Connect Claude (MCP)
+
+Uni Logbook ships an MCP server. With it, Claude Desktop, Claude Code or any other MCP client can read your tracker and, if you allow it, change it. The server runs on your computer and opens the same database file as the app. It has no network access.
+
+### 1. Copy the config
+
+Open **MCP** in the sidebar. Under **Connect a Client**, choose how to run the server:
+
+- **This App** (default for the installed app): uses the app's own runtime, so you do not need Node. Keep the app where you installed it; moving it breaks the path.
+- **Node 24**: needs Node 24 or later on the client's `PATH`.
+
+The screen shows the exact config for your computer, with a **Copy** button.
+
+### 2. Add it to your client
+
+**Claude Desktop**: paste the JSON into `claude_desktop_config.json`, then restart Claude Desktop. Open the file from Claude Desktop's **Settings → Developer → Edit Config**, or find it at:
+
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+
+If the file already has an `mcpServers` object, add the `uni-logbook` entry to it.
+
+On macOS, with the app in Applications, the config looks like this:
+
+```json
+{
+  "mcpServers": {
+    "uni-logbook": {
+      "command": "/Applications/Uni Logbook.app/Contents/MacOS/Uni Logbook",
+      "args": ["/Applications/Uni Logbook.app/Contents/Resources/mcp/uni-logbook-mcp.mjs"],
+      "env": {
+        "ELECTRON_RUN_AS_NODE": "1",
+        "TRACKER_DB": "/Users/<you>/Library/Application Support/Uni Logbook/tracker.db"
+      }
+    }
+  }
+}
 ```
 
-Builds the installer for the current OS into `apps/desktop/release`: `.dmg` files (arm64 and x64) on macOS, an NSIS `-setup.exe` on Windows.
+**Claude Code**: run the `claude mcp add uni-logbook …` command from the MCP screen in a terminal. To share the server with a project instead, paste the JSON into the project's `.mcp.json`.
 
-## Data
+**Other clients**: any client that runs stdio MCP servers works. Use the same command, arguments and environment variables.
+
+### 3. Choose write access
+
+The **Write access** switch at the top of the MCP screen controls what clients may change:
+
+| Mode          | What happens                                                                     |
+| ------------- | -------------------------------------------------------------------------------- |
+| Off           | Read only. Clients can look but not change anything.                             |
+| Ask (default) | Each change waits under **Waiting for Approval** until you approve or reject it. |
+| On            | Clients change data directly.                                                    |
+
+Every MCP change is listed under **Recent Activity**, grouped by session. Undo one change, or every change in a session. Values a client writes are marked unverified unless it gives a source link. Delete tools only move items to Recently Deleted.
+
+### What Claude can do
+
+- **Read**: list, search and open programs; upcoming dates in your time zone; missing items (overdue follow-ups, missing letters, eligibility failures, unverified values); your profile; fields and templates; expenses and spending totals; currency conversion; today's digest; CVs, files and Recently Deleted.
+- **Write**: create and update programs, set requirement values, define fields, apply and save templates, add and update dates, contacts, outreach, letter requests, checklist items, expenses and stages; edit, tailor and export CVs; add and link files; delete and restore items.
+- **Resources**: `tracker://programs/{id}` (one program as markdown), `tracker://calendar/upcoming` (the next 30 days) and `tracker://schema` (fields and templates).
+- **Prompts**: `weekly_review`, `daily_briefing`, `compare_programs`, `draft_professor_email` and `extract_program_from_text`.
+
+Things to ask:
+
+- "What deadlines do I have in the next two weeks?"
+- "Here is the program page: <paste>. Add it to my tracker."
+- "Compare my three top-tier programs and tell me which to prioritise."
+- "Draft a first email to the professor I added for the MIT program."
+- "Which programs still need a letter from Dr. Rahman?"
+
+## Your data
+
+The database is a single file:
 
 - macOS: `~/Library/Application Support/Uni Logbook/tracker.db`
 - Windows: `%APPDATA%\Uni Logbook\tracker.db`
 
-Set `TRACKER_DB` to use another file. Backups are kept in `backups/` next to the database.
+Backups are in `backups/` and stored files in `files/`, next to it. **Database** shows the file's location.
 
-## MCP
+The app uses the network only to:
 
-The app's MCP screen shows the config for Claude Desktop (`claude_desktop_config.json`) and the `claude mcp add` command for Claude Code. The installed app can run the server with its own binary, so no Node is needed.
+- check GitHub Releases for updates (you can turn this off);
+- fetch exchange rates when you click **Update Rates** (only your home currency code is sent);
+- open links you click, in your browser.
 
-## Releases
+The app never stores passwords.
 
-Push a `v*` tag to build the installers on GitHub Actions and attach them to a GitHub Release. Signing and notarization are optional, through these repository secrets:
+## Contributing
 
-| Secret                                                     | Used for                                                           |
-| ---------------------------------------------------------- | ------------------------------------------------------------------ |
-| `CSC_LINK`, `CSC_KEY_PASSWORD`                             | macOS Developer ID Application certificate (.p12) and its password |
-| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | macOS notarization (all three needed)                              |
-| `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`                     | Windows code-signing certificate (.pfx) and its password           |
-
-Without them the builds are unsigned. macOS then blocks the downloaded app: right-click it and choose Open, or run `xattr -dr com.apple.quarantine "/Applications/Uni Logbook.app"`. Windows SmartScreen warns: choose "More info", then "Run anyway".
+See [CONTRIBUTING.md](CONTRIBUTING.md) to build from source, run the tests and package installers.
 
 ## License
 

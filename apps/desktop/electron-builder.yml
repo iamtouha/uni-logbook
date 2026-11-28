@@ -1,4 +1,4 @@
-# Packaging for `npm run package` (root): macOS .dmg (arm64 + x64) and a Windows
+# Packaging for `npm run package` (root): macOS .dmg (Apple silicon only) and a Windows
 # NSIS installer, each built on its own OS. Signing and notarization are optional:
 # electron-builder reads CSC_LINK / CSC_KEY_PASSWORD (macOS), WIN_CSC_LINK /
 # WIN_CSC_KEY_PASSWORD (Windows) and APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD /
@@ -40,11 +40,15 @@ artifactName: Uni-Logbook-${version}-${os}-${arch}.${ext}
 mac:
   category: public.app-category.productivity
   icon: build/icon.icns
+  # Apple silicon only: no Intel (x64) build.
   target:
     - target: dmg
-      arch: [arm64, x64]
+      arch: [arm64]
     - target: zip
-      arch: [arm64, x64]
+      arch: [arm64]
+  # Maximum makes 7-Zip run 15 Deflate passes on the update .zip (minutes on CI).
+  # The dmg is re-compressed with LZMA by build/compress-dmg.mts either way.
+  compression: normal
   hardenedRuntime: true
 dmg:
   artifactName: Uni-Logbook-${version}-mac-${arch}.${ext}

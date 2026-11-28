@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag like v0.2.0 to build the macOS .dmg files and the Windows installer
-# and attach them to a GitHub Release. Signing and notarization run only when
+# Push a tag like v0.2.0 to build the macOS .dmg (Apple silicon) and the Windows
+# installer and attach them to a GitHub Release. Signing and notarization run only when
 # the secrets below are set; without them the builds are unsigned.
 # The latest*.yml, .zip and .blockmap files feed in-app updates. Windows updates
 # install unsigned; macOS installs updates only with CSC_LINK (Developer ID) set,

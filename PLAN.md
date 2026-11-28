@@ -37,7 +37,7 @@ It replaces `Application_Tracker_2027.xlsx`. This file is meant to be read by Cl
 | Dates | `date-fns` + `date-fns-tz` | |
 | Import/export | `exceljs` (xlsx with hyperlinks), `papaparse` (CSV), `ics` | |
 | MCP | `@modelcontextprotocol/sdk` (TypeScript), stdio transport | |
-| Packaging | `electron-builder` → macOS `.dmg` (arm64 + x64) and Windows NSIS installer | No native modules to rebuild |
+| Packaging | `electron-builder` → macOS `.dmg` (Apple silicon only) and Windows NSIS installer | No native modules to rebuild |
 | Tests | Vitest (core + MCP), Playwright for Electron (a few end-to-end flows) | |
 
 ### Repo layout (npm workspaces)
