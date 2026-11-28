@@ -4,6 +4,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { drizzle, type SqliteRemoteDatabase } from 'drizzle-orm/sqlite-proxy'
 import { nowIso } from '../dates.ts'
 import { DIGEST_NOTIFICATION_SETTING } from '../shared/digest.ts'
+import { TRASH_DAYS_SETTING } from '../shared/schemas.ts'
 import { DEFAULT_SPENDING_SETTINGS, SPENDING_SETTINGS_KEY } from '../shared/spending.ts'
 import { runMigrations, type MigrationResult } from './migrate.ts'
 import * as schema from './schema.ts'
@@ -28,6 +29,8 @@ export const DEFAULT_SETTINGS = {
   mcp_write_mode: 'ask',
   [DIGEST_NOTIFICATION_SETTING]: true,
   [SPENDING_SETTINGS_KEY]: DEFAULT_SPENDING_SETTINGS,
+  /** Days a soft-deleted row stays in Recently Deleted before the startup cleanup removes it. */
+  [TRASH_DAYS_SETTING]: 30,
 } as const
 
 export type OpenOptions = { readonly?: boolean }

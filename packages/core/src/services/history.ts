@@ -27,6 +27,11 @@ const TABLES: Record<string, SQLiteTable> = {
   date_event: schema.dateEvent,
   my_profile: schema.myProfile,
   saved_view: schema.savedView,
+  cv: schema.cv,
+  cv_section: schema.cvSection,
+  cv_entry: schema.cvEntry,
+  file: schema.file,
+  file_link: schema.fileLink,
 }
 
 type Row = Record<string, unknown> & { id: string; updatedAt?: string; deletedAt?: string | null }
@@ -35,7 +40,12 @@ type Row = Record<string, unknown> & { id: string; updatedAt?: string; deletedAt
 export function describeChange(
   c: Pick<ChangeLogRow, 'entity' | 'op' | 'before' | 'after'>,
 ): string {
-  const verb = { create: 'Created', update: 'Updated', delete: 'Deleted' }[c.op]
+  const verb = {
+    create: 'Created',
+    update: 'Updated',
+    delete: 'Deleted',
+    purge: 'Removed for good',
+  }[c.op]
   const row = (c.after ?? c.before ?? {}) as Record<string, unknown>
   const name = [
     row.programName,
@@ -53,7 +63,11 @@ export function describeChange(
 }
 
 function view(c: ChangeLogRow): ChangeView {
-  return { ...c, description: describeChange(c), undoable: !c.undoneAt && c.entity in TABLES }
+  return {
+    ...c,
+    description: describeChange(c),
+    undoable: !c.undoneAt && !c.purgedAt && c.op !== 'purge' && c.entity in TABLES,
+  }
 }
 
 /** Changes to a program and to rows that belong to it (values, dates, letters…), newest first. */
@@ -101,6 +115,9 @@ async function currentRow(ctx: Ctx, table: SQLiteTable, id: string): Promise<Row
 
 /** Puts one changed row back to its `before` state. Call inside `write`. */
 async function revert(ctx: Ctx, c: ChangeLogRow): Promise<void> {
+  if (c.purgedAt || c.op === 'purge') {
+    throw new CoreError(`${describeChange(c)} can’t be undone: it was permanently deleted.`)
+  }
   const table = TABLES[c.entity]
   if (!table) throw new CoreError(`A ${c.entity.replaceAll('_', ' ')} change cannot be undone`)
   const idCol = idColumn(table)

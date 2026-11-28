@@ -152,15 +152,22 @@ Follow-ups and letter reminders are generated automatically as `date_event` rows
 ### Audit log (needed for MCP)
 **change_log**
 - `at`, `actor` (`ui | mcp | import`), `client_name` (the MCP client's name, when given), `session_id`
-- `entity`, `entity_id`, `op` (`create | update | delete`), `before` (JSON), `after` (JSON), `undone_at`
+- `entity`, `entity_id`, `op` (`create | update | delete | purge`), `before` (JSON), `after` (JSON), `undone_at`, `purged_at` (set, with `before`/`after` cleared, when the row was removed for good from Recently Deleted; such changes cannot be undone)
 
 Any `mcp` change can be undone from the UI: per change, or "undo everything from this MCP session".
+
+### CVs and files (Phase 8)
+- **cv**: a master (`base_id` null) owns its sections and entries; a program CV (`base_id` + `program_id`, one per master and program) owns only an `overlay` JSON: hidden sections and entries, section and entry order, and text overrides by path (`summary`, `section:<id>.title|body`, `entry:<id>.title|description`), each with a hash of the master text it replaced, so a later master change shows as "Master changed". Also `name`, `layout` (`classic | compact`), `paper` (`a4 | letter`), `header` JSON (name, headline, email, phone, location, links) and `summary` (Markdown).
+- **cv_section** (`cv_id`, `title`, `kind`: `entries | text | profile_degrees | profile_tests`, `body` Markdown, `sort_order`) and **cv_entry** (`section_id`, `title`, `org`, `location`, `start`, `end` as free text, `url`, `description` Markdown, `tags`, `sort_order`). Profile sections fill in live from `my_profile`. Nothing degree- or country-specific is built in; a new CV can start with neutral Education, Experience and Skills sections.
+- **file**: a stored document (`name`, `original_name`, `ext`, `mime`, `size`, `sha256`, `kind` as free text, `note`, `source`: `upload | cv_export`, `cv_id`). The bytes live next to the database in `files/<sha[0..2]>/<sha>.<ext>`, shared by identical files and never removed by a soft delete; "Clean Up Unused Files" removes bytes no row refers to.
+- **file_link** (`file_id`, `program_id`, `checklist_item_id?`) and **cv_export_job** (a PDF the app still has to render, with who asked for it).
+- Markdown is a small safe subset (paragraphs, `-` bullets, bold, italic, http(s) links), parsed in `core/shared/markdown.ts`; HTML is never passed through.
 
 ### Saved views
 **saved_view** (`name`, `filter` JSON: built-in filters plus custom-field filters `{key, op, value}`, `columns` JSON: column ids with custom fields as `field:<key>`, `sort` JSON, `sort_order`).
 
 ### Settings
-Key/value rows: follow-up days (10), notifications on/off, MCP write access (off / ask in-app / on; default **ask**). The home time zone lives on `my_profile`.
+Key/value rows: follow-up days (10), notifications on/off, MCP write access (off / ask in-app / on; default **ask**), `trash_days` (30: how long Recently Deleted keeps items). The home time zone lives on `my_profile`.
 
 ### Rules enforced in `packages/core` (unit-tested)
 - **Tags**: a field with `show_as_tag` renders as `key:value` (one chip per value for `multi_select`); empty values render no chip.
@@ -206,7 +213,10 @@ Key/value rows: follow-up days (10), notifications on/off, MCP write access (off
    - For each template: the programs using it, and "push changes to programs" with a diff.
 6. **Outreach**: all emails, filterable by reply status, with a quick "Log email" form.
 7. **Recommenders**: each recommender with every program they're writing for and its status.
-8. **Settings**: profile and test scores, time zone, notifications, MCP (status, write mode, config snippet, recent MCP activity with undo), import/export, backups.
+8. **CV** (Phase 8): master editor (sections source list, entry cards with a Markdown description and an ⓘ hint, live page preview, layout and paper, Export PDF); each program has a **CV** tab to tailor it and a **Files** tab (one row per document requirement, missing ones flagged, attach sheet).
+9. **Files** (Phase 8): every stored file as a gallery or list, grouped by kind or program, multi-select with bulk delete, with an inspector (rename, kind, note, attachments, Quick Look, Open, Show in Finder, Save a Copy, delete). Files can be dropped onto the window.
+10. **Recently Deleted** (Phase 8): soft-deleted items with days left, Restore (with what was deleted alongside), Delete Now, Empty Now, and how many days to keep.
+11. **Settings**: profile and test scores, time zone, notifications, MCP (status, write mode, config snippet, recent MCP activity with undo), import/export, backups.
 
 Desktop notifications (Electron `Notification`) fire at each event's `remind_days_before`. Option to launch at login so reminders still arrive.
 
@@ -244,7 +254,7 @@ Each tool has a zod input schema, and each returns compact JSON plus a one-line 
 - `set_checklist_status(item_id, status)`
 - `set_stage(program_id, stage)`
 
-There is no delete tool in v1. Deleting stays in the UI only.
+Delete tools (from Phase 8) only soft-delete: the item goes to Recently Deleted, where `restore_item` or the app brings it back until the startup cleanup removes it for good.
 
 ### Resources
 - `tracker://programs/{id}` (markdown summary of one program)
@@ -373,6 +383,14 @@ Each phase is one or two Claude Code sessions. At the end of each phase: run the
 - *Status (29 Nov 2026):* built. Schema: `expense` table and `date_event.expense_id` (migration 0003). Core: `services/spending.ts` (CRUD, `markExpensePaid`, `syncPaymentDue` with reminders 7/2/0 days, `spendingSummary`; settings under `spending_settings`: home currency, rates `{currency, rate, asOf}` = home units per unit, budget, categories; renaming a category renames it on expenses), `shared/spending.ts` (conversion and totals; amounts with no rate are totalled per currency and listed in `missingRates`), `services/digest.ts` + `shared/digest.ts` (digest data, markdown, notification line, `digestMoment`). App: Spending screen and program Spending tab, Currencies & Budget sheet, Spending panel on the dashboard, Today screen, "Morning digest" toggle (setting `digest_notification`) under Reminders. The morning notification is skipped on quiet days and is marked sent in `reminders-fired.json`; it needs desktop notifications on.
 - *Online rates and converter (29 Nov 2026):* `services/rates.ts` `fetchExchangeRates` asks currency-api (fawazahmed0, free, no key, daily, 200+ currencies; jsDelivr then `currency-api.pages.dev` as fallback) for the home currency, inverts to home units per unit and saves nothing; the Currencies & Budget sheet merges the result into its draft and Save stores it (rates carry `source: online | manual`). Typed rates sit behind an "Edit rates manually" disclosure. `shared/spending.ts` `convertAmount` (cross rates through the home currency) backs the Convert sheet, the ≈ line in the expense sheet and the MCP read tool `convert_currency`.
 
+**Phase 8 — CVs, files and Recently Deleted**
+- CV: one or more master CVs written in the app (sections, entries with Markdown descriptions, profile sections); a program CV per program tailored as an overlay on its master; a live preview and PDF export from the same HTML.
+- Files: stored copies of my documents, attached to programs and checklist items; a gallery page; drop to add; Quick Look, open, reveal, save a copy.
+- Recently Deleted: every soft delete is restorable for `trash_days`; the app's startup cleanup (after the launch backup) removes older items for good, with what depends on them.
+- MCP can do everything the app can with these, deletes included (soft, behind the write mode): `list_cvs`, `get_cv`, `get_export_status`, `list_files`, `get_file`, `list_deleted`, `create_cv`, `update_cv`, `duplicate_cv`, `delete_cv`, `add_cv_section`, `update_cv_section`, `reorder_cv_sections`, `delete_cv_section`, `add_cv_entry`, `update_cv_entry`, `reorder_cv_entries`, `delete_cv_entry`, `create_cv_variant`, `tailor_cv`, `export_cv_pdf`, `add_file`, `update_file`, `link_file`, `unlink_file`, `delete_file`, `delete_files`, `restore_item`.
+- *Done when:* a master CV is tailored for one program (an entry hidden, a description rewritten), its PDF is exported and attached to the program's CV checklist item; a master change under an override shows as "Master changed"; a transcript dropped on the program's Files tab clears its "missing" flag; a deleted file is restored from Recently Deleted; a program deleted more than `trash_days` ago is gone after a launch, and undoing its delete is refused.
+- *Status (29 Nov 2026):* built. Schema: `cv`, `cv_section`, `cv_entry`, `file`, `file_link`, `cv_export_job`, `change_log.purged_at` (migration 0004). Core: `shared/markdown.ts`, `shared/cv.ts` (`resolveCv`, `renderCvHtml`, `cvToMarkdown`, `textHash`), `services/cv.ts`, `services/files.ts` (content-addressed store, `storeCvExport` replaces an older export on the same checklist item), `services/trash.ts` (`listTrash`, `restoreItem`, `purgeDeleted`, `runTrashCleanup`; a removed row takes the rows that reference it, except `outreach.program_id`, `expense.program_id` and `file.cv_id`, which are cleared), `mcp/cvOps.ts`. App: `main/pdf.ts` (a hidden sandboxed window with JavaScript off prints the HTML; queued exports, including MCP ones, are rendered while the app runs), `main/files.ts` (open a temporary copy, Quick Look on macOS, system thumbnails cached in `files/.thumbs`), CV, Files and Recently Deleted screens, program CV and Files tabs. The Files gallery selects several files (⌘/Ctrl-click, Shift-click, ⌘A) and moves them to Recently Deleted together (Delete key or the inspector); each is its own change batch, so they restore one by one. Checked by driving the built app: CV editor and preview, tailoring with a stale override, PDF export and attach, Files gallery with thumbnails, multi-select and bulk delete, program Files tab, delete and restore.
+
 ### Releases and signing
 Push a `v*` tag (e.g. `git tag v0.2.0 && git push origin v0.2.0`): `.github/workflows/release.yml` builds the dmg files on macOS and the installer on Windows and attaches them to a GitHub Release. Builds are unsigned unless these repository secrets are set:
 
@@ -427,4 +445,7 @@ Created in phase 0; see the repo root.
 - [x] SQLite driver: **`node:sqlite`**, no native modules.
 - [x] Notifications: desktop reminders plus a **daily digest** (Today screen, Copy as Markdown, morning notification, MCP). No email, no file.
 - [x] Spending: **its own feature** (Phase 7), with rates I enter or fetch on request and one optional budget.
+- [x] CVs: **written in the app** as structured sections and entries (Markdown descriptions), tailored per program as an overlay on a master; PDFs printed by the app (Phase 8).
+- [x] Files: **copied into the data folder** next to the database, by content hash (Phase 8).
+- [x] Deletes: soft everywhere; **Recently Deleted keeps them `trash_days` (30)**, then the startup cleanup removes them for good. MCP may soft-delete too (Phase 8).
 - [ ] Should the app itself call an LLM (e.g. "extract requirements from this page")? Or leave all LLM work to external clients through MCP? (This plan assumes the second.)

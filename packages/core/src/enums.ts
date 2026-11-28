@@ -97,7 +97,27 @@ export const DATE_EVENT_KINDS = [
 
 export const ACTORS = ['ui', 'mcp', 'import'] as const
 
-export const CHANGE_OPS = ['create', 'update', 'delete'] as const
+/** `purge`: one summary row per cleanup of Recently Deleted (never undoable). */
+export const CHANGE_OPS = ['create', 'update', 'delete', 'purge'] as const
+
+// ── CV and files ───────────────────────────────────────────────────────────
+
+/** Page layouts the CV renderer knows. */
+export const CV_LAYOUTS = ['classic', 'compact'] as const
+
+export const PAPER_SIZES = ['a4', 'letter'] as const
+
+/**
+ * How a CV section shows: `entries` (dated items with a Markdown description),
+ * `text` (one Markdown body), or a list filled in live from my profile.
+ */
+export const CV_SECTION_KINDS = ['entries', 'text', 'profile_degrees', 'profile_tests'] as const
+
+/** Where a stored file came from. */
+export const FILE_SOURCES = ['upload', 'cv_export'] as const
+
+/** A CV PDF export waiting for the app (the only process with a renderer). */
+export const EXPORT_JOB_STATUSES = ['queued', 'done', 'failed'] as const
 
 export const MCP_WRITE_MODES = ['off', 'ask', 'on'] as const
 
@@ -118,5 +138,10 @@ export type PolicyValue = (typeof POLICY_VALUES)[number]
 export type DateEventKind = (typeof DATE_EVENT_KINDS)[number]
 export type Actor = (typeof ACTORS)[number]
 export type ChangeOp = (typeof CHANGE_OPS)[number]
+export type CvLayout = (typeof CV_LAYOUTS)[number]
+export type PaperSize = (typeof PAPER_SIZES)[number]
+export type CvSectionKind = (typeof CV_SECTION_KINDS)[number]
+export type FileSource = (typeof FILE_SOURCES)[number]
+export type ExportJobStatus = (typeof EXPORT_JOB_STATUSES)[number]
 export type McpWriteMode = (typeof MCP_WRITE_MODES)[number]
 export type PendingStatus = (typeof PENDING_STATUSES)[number]

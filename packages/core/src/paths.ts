@@ -39,3 +39,8 @@ export function resolveDbPath(
 export function backupsDirFor(dbPath: string): string {
   return join(dirname(dbPath), 'backups')
 }
+
+/** Stored files live next to the database: <db dir>/files/<sha[0..2]>/<sha>.<ext>. */
+export function filesDirFor(dbPath: string): string {
+  return join(dirname(dbPath), 'files')
+}

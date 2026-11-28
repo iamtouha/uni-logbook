@@ -9,7 +9,8 @@ import {
 import { errorMessage, mutate } from '../lib/api.ts'
 import { CHECKLIST_COLORS, CHECKLIST_LABELS, formatDay } from '../lib/people.tsx'
 import { Badge, Button, Empty, ErrorText, Group, TextInput, cx } from '../ui/controls.tsx'
-import { IconCheck, IconExternal, IconTrash } from '../ui/icons.tsx'
+import { IconCheck, IconExternal, IconPaperclip, IconTrash } from '../ui/icons.tsx'
+import { useNav } from '../lib/nav.tsx'
 
 export function Checklist({ detail }: { detail: ProgramDetail }) {
   const programId = detail.program.id
@@ -95,6 +96,7 @@ export function Checklist({ detail }: { detail: ProgramDetail }) {
 }
 
 function Row({ item }: { item: ChecklistItem }) {
+  const nav = useNav()
   const fromRequirement = !!item.fieldValueId
   const set = (patch: { status?: ChecklistStatus; dueDate?: string | null }) =>
     void mutate('checklist:update', { id: item.id, patch })
@@ -127,6 +129,17 @@ function Row({ item }: { item: ChecklistItem }) {
           {item.title}
         </span>
         {fromRequirement && <Badge tone="blue">Requirement</Badge>}
+        {fromRequirement && (
+          <button
+            type="button"
+            aria-label={`Files for ${item.title}`}
+            title="Files"
+            onClick={() => nav.go({ name: 'program', id: item.programId, tab: 'files' })}
+            className="inline-flex size-5 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink"
+          >
+            <IconPaperclip size={12} />
+          </button>
+        )}
         {item.link && (
           <a href={item.link} target="_blank" rel="noreferrer" className="no-underline">
             <IconExternal size={11} />

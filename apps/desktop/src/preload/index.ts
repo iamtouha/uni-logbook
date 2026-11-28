@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { DATA_CHANGED_EVENT, isChannel } from '../shared/channels.ts'
 import type { Api } from '../shared/ipc.ts'
 
@@ -15,6 +15,7 @@ const api: Api = {
     return () => ipcRenderer.removeListener(DATA_CHANGED_EVENT, handler)
   },
   platform: process.platform,
+  pathForFile: (file) => webUtils.getPathForFile(file),
 }
 
 contextBridge.exposeInMainWorld('api', api)

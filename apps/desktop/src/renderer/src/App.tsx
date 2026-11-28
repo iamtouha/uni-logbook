@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CalendarScreen } from './calendar/CalendarScreen.tsx'
 import { CommandPalette, shortcutLabel } from './CommandPalette.tsx'
+import { CvScreen } from './cv/CvScreen.tsx'
 import { DashboardScreen } from './dashboard/DashboardScreen.tsx'
 import { DatabaseScreen } from './DatabaseScreen.tsx'
 import { DigestScreen } from './digest/DigestScreen.tsx'
+import { FilesScreen } from './files/FilesScreen.tsx'
 import { call, useQuery } from './lib/api.ts'
 import { NavProvider, useNav, type Route } from './lib/nav.tsx'
 import { RecommendersScreen } from './letters/RecommendersScreen.tsx'
@@ -13,10 +15,13 @@ import { OutreachScreen } from './outreach/OutreachScreen.tsx'
 import { ProgramScreen } from './program/ProgramScreen.tsx'
 import { ProgramsScreen } from './programs/ProgramsScreen.tsx'
 import { SpendingScreen } from './spending/SpendingScreen.tsx'
+import { TrashScreen } from './trash/TrashScreen.tsx'
 import { cx, IconButton } from './ui/controls.tsx'
 import {
   IconCalendar,
+  IconCv,
   IconDatabase,
+  IconFolder,
   IconGauge,
   IconLayers,
   IconMail,
@@ -25,6 +30,7 @@ import {
   IconPrograms,
   IconSearch,
   IconSun,
+  IconTrash,
   IconView,
   IconWallet,
 } from './ui/icons.tsx'
@@ -80,6 +86,12 @@ function Screen() {
       return <SpendingScreen key={String(route.add ?? false)} add={route.add} />
     case 'library':
       return <LibraryScreen tab={route.tab} templateId={route.templateId} />
+    case 'cv':
+      return <CvScreen id={route.id} />
+    case 'files':
+      return <FilesScreen />
+    case 'trash':
+      return <TrashScreen />
     case 'mcp':
       return <McpScreen />
     case 'database':
@@ -127,6 +139,8 @@ function Sidebar({ onSearch }: { onSearch: () => void }) {
   const outreach = useQuery('outreach:list', {})
   const mcp = useQuery('mcp:status')
   const spending = useQuery('spending:summary', {})
+  const files = useQuery('files:list', {})
+  const trash = useQuery('trash:list')
   const isPrograms = (route.name === 'programs' && !route.viewId) || route.name === 'program'
 
   return (
@@ -196,6 +210,17 @@ function Sidebar({ onSearch }: { onSearch: () => void }) {
           <NavItem to={{ name: 'library' }} active={route.name === 'library'} icon={<IconLayers />}>
             Fields &amp; Templates
           </NavItem>
+          <NavItem to={{ name: 'cv' }} active={route.name === 'cv'} icon={<IconCv />}>
+            CV
+          </NavItem>
+          <NavItem
+            to={{ name: 'files' }}
+            active={route.name === 'files'}
+            icon={<IconFolder />}
+            count={files.data?.length || undefined}
+          >
+            Files
+          </NavItem>
         </div>
         <div className="flex flex-col gap-px">
           <span className="px-2 pb-1 text-[11px] font-semibold text-ink-3">Saved Views</span>
@@ -215,6 +240,14 @@ function Sidebar({ onSearch }: { onSearch: () => void }) {
         </div>
       </div>
       <div className="flex shrink-0 flex-col gap-px px-2.5 pb-3">
+        <NavItem
+          to={{ name: 'trash' }}
+          active={route.name === 'trash'}
+          icon={<IconTrash />}
+          count={trash.data?.items.length || undefined}
+        >
+          Recently Deleted
+        </NavItem>
         <NavItem
           to={{ name: 'mcp' }}
           active={route.name === 'mcp'}

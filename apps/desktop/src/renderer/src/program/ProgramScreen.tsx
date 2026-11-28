@@ -22,10 +22,14 @@ import { Overview } from './Overview.tsx'
 import { People } from './People.tsx'
 import { Requirements } from './Requirements.tsx'
 import { ProgramSpending } from '../spending/ProgramSpending.tsx'
+import { TailorTab } from '../cv/TailorTab.tsx'
+import { ProgramFilesTab } from '../files/ProgramFilesTab.tsx'
 
 export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: ProgramTab }) {
   const nav = useNav()
   const q = useQuery('programs:get', { id })
+  const files = useQuery('files:forProgram', { programId: id })
+  const missingFiles = files.data?.required.filter((r) => r.missing).length ?? 0
   const [sheet, setSheet] = useState<null | 'apply' | 'save' | 'delete'>(null)
   const setTab = (t: ProgramTab) => nav.go({ name: 'program', id, tab: t })
 
@@ -120,6 +124,17 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
               label: `Checklist ${d.checklist.length ? `${d.checklist.filter((c) => c.status === 'done').length}/${d.checklist.filter((c) => c.status !== 'not_needed').length}` : ''}`,
             },
             { value: 'spending', label: 'Spending' },
+            { value: 'cv', label: 'CV' },
+            {
+              value: 'files',
+              label: missingFiles ? (
+                <>
+                  Files <span className="font-semibold text-danger">{missingFiles} missing</span>
+                </>
+              ) : (
+                'Files'
+              ),
+            },
             { value: 'history', label: 'History' },
           ]}
         />
@@ -138,6 +153,10 @@ export function ProgramScreen({ id, tab = 'requirements' }: { id: string; tab?: 
           <Checklist detail={d} />
         ) : tab === 'spending' ? (
           <ProgramSpending programId={id} />
+        ) : tab === 'cv' ? (
+          <TailorTab programId={id} />
+        ) : tab === 'files' ? (
+          <ProgramFilesTab programId={id} />
         ) : tab === 'history' ? (
           <History programId={id} />
         ) : (

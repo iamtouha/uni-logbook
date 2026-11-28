@@ -71,6 +71,14 @@ function readSummary(name: string, r: unknown): string {
       return `${String(o.amount)} ${String(o.from)} = ${String(o.result)} ${String(o.to)}`
     case 'get_digest':
       return `Digest for ${String(o.today)}`
+    case 'list_cvs':
+      return `${(r as unknown[]).length} CV(s)`
+    case 'get_cv':
+      return `CV “${String(o.name)}”`
+    case 'list_files':
+      return `${(o.files as unknown[]).length} file(s)`
+    case 'list_deleted':
+      return `${(o.items as unknown[]).length} item(s) in Recently Deleted`
     case 'list_fields':
     case 'list_templates':
       return `${(r as unknown[]).length} ${name === 'list_fields' ? 'field(s)' : 'template(s)'}`
@@ -104,7 +112,7 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
       instructions:
-        "Uni Tracker: the user's university applications (programs, custom requirement fields, dates, professor outreach, recommendation letters, checklists). Dates are stored in the university's time zone and returned converted to the user's. Writes may need the user's approval in the app (write mode ask); values you write are unverified unless you give a sourceUrl and verified: true. There are no delete tools.",
+        "Uni Tracker: the user's university applications (programs, custom requirement fields, dates, professor outreach, recommendation letters, checklists, spending, CVs and stored files). Dates are stored in the university's time zone and returned converted to the user's. Writes may need the user's approval in the app (write mode ask); values you write are unverified unless you give a sourceUrl and verified: true. Delete tools only move items to Recently Deleted, where the user (or restore_item) can bring them back until the app removes them for good after a set number of days.",
     },
   )
   const ctx = (): Ctx => ({
@@ -136,7 +144,11 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
       {
         description: op.description,
         inputSchema: op.input,
-        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: name.startsWith('delete_'),
+          openWorldHint: false,
+        },
       },
       async (args: unknown) => {
         try {

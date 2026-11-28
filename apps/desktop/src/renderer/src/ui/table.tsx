@@ -1,6 +1,6 @@
 // A plain native-style list table (zebra rows, sticky header, selection) for
 // screens that do not need the Programs table's sorting and column picker.
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { cx } from './controls.tsx'
 
 export type Column<T> = {
@@ -15,6 +15,7 @@ export function ListTable<T extends { id: string }>({
   columns,
   rows,
   selectedId,
+  selectedIds,
   onSelect,
   onOpen,
   label,
@@ -22,7 +23,9 @@ export function ListTable<T extends { id: string }>({
   columns: Column<T>[]
   rows: T[]
   selectedId?: string | null
-  onSelect?: (row: T) => void
+  /** Several selected rows (takes precedence over selectedId). */
+  selectedIds?: ReadonlySet<string>
+  onSelect?: (row: T, e: MouseEvent) => void
   onOpen?: (row: T) => void
   label: string
 }) {
@@ -55,12 +58,12 @@ export function ListTable<T extends { id: string }>({
       </thead>
       <tbody>
         {rows.map((r, n) => {
-          const selected = r.id === selectedId
+          const selected = selectedIds ? selectedIds.has(r.id) : r.id === selectedId
           return (
             <tr
               key={r.id}
               aria-selected={selected}
-              onClick={() => onSelect?.(r)}
+              onClick={(e) => onSelect?.(r, e)}
               onDoubleClick={() => onOpen?.(r)}
               className={cx(
                 'h-7 cursor-default',

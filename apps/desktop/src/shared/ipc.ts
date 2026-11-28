@@ -29,6 +29,34 @@ import {
   ExpenseUpdate,
   FetchRatesInput,
   MarkExpensePaid,
+  CvCreate,
+  CvDuplicate,
+  CvEntryCreate,
+  CvEntryUpdate,
+  CvExportRequest,
+  CvSectionCreate,
+  CvSectionUpdate,
+  CvUpdate,
+  CvVariantCreate,
+  FileFilter,
+  FileLinkInput,
+  FileUpdate,
+  ReorderCvEntries,
+  ReorderCvSections,
+  TailorCv,
+  TrashDays,
+  TrashRef,
+  type Cv,
+  type CvDetail,
+  type CvEntry,
+  type CvListItem,
+  type CvModel,
+  type CvSection,
+  type FileView,
+  type ProgramFiles,
+  type PurgeResult,
+  type StoredFile,
+  type TrashList,
   SpendingSettingsUpdate,
   SpendingSummaryInput,
   RescheduleDateEvent,
@@ -188,6 +216,12 @@ function ch<Out>() {
 
 const none = z.undefined()
 const byId = z.strictObject({ id: Id })
+/** Where new files go: attached to a program (and checklist item), with a kind. */
+const FileTarget = z.strictObject({
+  programId: Id.nullish(),
+  checklistItemId: Id.nullish(),
+  kind: z.string().trim().max(60).nullish(),
+})
 
 export const contract = {
   'app:getInfo': ch<AppInfo>()(none),
@@ -337,6 +371,64 @@ export const contract = {
   'checklist:update': ch<ChecklistItem>()(ChecklistItemUpdate),
   'checklist:delete': ch<void>()(byId),
 
+  'cv:list': ch<CvListItem[]>()(none),
+  'cv:get': ch<CvDetail>()(byId),
+  /** The CV as it prints (overlay applied); the renderer draws the preview from it. */
+  'cv:resolve': ch<CvModel>()(byId),
+  'cv:create': ch<Cv>()(CvCreate),
+  'cv:update': ch<Cv>()(CvUpdate),
+  'cv:delete': ch<void>()(byId),
+  'cv:duplicate': ch<Cv>()(CvDuplicate),
+  'cv:createVariant': ch<Cv>()(CvVariantCreate),
+  'cv:tailor': ch<Cv>()(TailorCv),
+  'cv:sectionCreate': ch<CvSection>()(CvSectionCreate),
+  'cv:sectionUpdate': ch<CvSection>()(CvSectionUpdate),
+  'cv:sectionDelete': ch<void>()(byId),
+  'cv:sectionReorder': ch<void>()(ReorderCvSections),
+  'cv:entryCreate': ch<CvEntry>()(CvEntryCreate),
+  'cv:entryUpdate': ch<CvEntry>()(CvEntryUpdate),
+  'cv:entryDelete': ch<void>()(byId),
+  'cv:entryReorder': ch<void>()(ReorderCvEntries),
+  /** Renders the PDF and shows a save dialog. */
+  'cv:exportPdf': ch<Saved>()(byId),
+  /** Renders the PDF, stores it as a file and attaches it to the program. */
+  'cv:exportAndAttach': ch<StoredFile>()(CvExportRequest),
+
+  'files:list': ch<FileView[]>()(FileFilter.optional()),
+  'files:kinds': ch<string[]>()(none),
+  'files:forProgram': ch<ProgramFiles>()(z.strictObject({ programId: Id })),
+  /** Shows an open dialog (several files) and stores the chosen files. */
+  'files:add': ch<StoredFile[]>()(FileTarget),
+  /** Stores files dropped on the window (paths from the preload's pathForFile). */
+  'files:addPaths': ch<StoredFile[]>()(
+    FileTarget.extend({ paths: z.array(z.string().min(1).max(4096)).min(1).max(50) }),
+  ),
+  'files:update': ch<StoredFile>()(FileUpdate),
+  'files:delete': ch<void>()(byId),
+  /** Several files to Recently Deleted; each restorable on its own. */
+  'files:deleteMany': ch<{ deleted: number }>()(
+    z.strictObject({ ids: z.array(Id).min(1).max(500) }),
+  ),
+  'files:link': ch<void>()(FileLinkInput),
+  'files:unlink': ch<void>()(FileLinkInput),
+  /** Opens a temporary copy in the default app. */
+  'files:open': ch<void>()(byId),
+  'files:quickLook': ch<void>()(byId),
+  'files:reveal': ch<void>()(byId),
+  'files:saveCopy': ch<Saved>()(byId),
+  /** PNG data URL, or null when the system cannot make one. */
+  'files:thumbnail': ch<string | null>()(
+    z.strictObject({ id: Id, size: z.int().min(32).max(1024) }),
+  ),
+  'files:cleanUp': ch<{ removed: number; bytes: number }>()(none),
+
+  'trash:list': ch<TrashList>()(none),
+  'trash:restore': ch<{ restored: number }>()(TrashRef),
+  /** Removes one item for good ("Delete Now…"). */
+  'trash:purge': ch<PurgeResult>()(TrashRef),
+  'trash:empty': ch<PurgeResult>()(none),
+  'trash:setDays': ch<void>()(z.strictObject({ days: TrashDays })),
+
   'profile:get': ch<Profile>()(none),
   'profile:update': ch<Profile>()(ProfileUpdate),
 
@@ -378,4 +470,6 @@ export type Api = {
   onDataChanged(listener: () => void): () => void
   /** process.platform of the app ('darwin', 'win32', …): shortcut labels and window chrome. */
   platform: string
+  /** Path on disk of a file dropped on the window (for files:addPaths). */
+  pathForFile(file: File): string
 }
