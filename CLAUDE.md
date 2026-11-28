@@ -13,7 +13,8 @@ Read PLAN.md first; implement one phase at a time and stop at the phase's "Done 
 - Electron: contextIsolation on, sandboxed renderer, zod-validated IPC (`apps/desktop/src/shared/ipc.ts` + `channels.ts` + `main/ipc.ts`), no remote content, external links only http(s).
 - UI is a native macOS-style app (sidebar source list, compact toolbars, tables, inspectors, sheets), not a web page. It also runs on Windows: no macOS-only paths or chrome outside a platform check; ⌘ shortcuts are Ctrl there.
 - Colours come from theme tokens in `apps/desktop/src/renderer/src/index.css` (light + dark); don't add hard-coded hex colours to class names.
-- Never store passwords. No delete tools in MCP. Soft delete everywhere.
+- Never store passwords. Soft delete everywhere; MCP delete tools only soft-delete (into Recently Deleted). Rows are removed for good only by the startup cleanup or "Delete Now" (`core/services/trash.ts`).
+- Stored files live in `files/` next to the database, named by SHA-256; never edit or delete them outside `core/services/files.ts`.
 - Run `npm test && npm run lint` before saying a task is done (lint = ESLint + Prettier check + typecheck); commit after each phase.
 
 ## Commands

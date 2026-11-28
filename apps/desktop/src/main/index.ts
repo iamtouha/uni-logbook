@@ -26,6 +26,7 @@ import {
   partTitle,
   reminderSource,
   reminderText,
+  runTrashCleanup,
   setSetting,
   type BackupInfo,
   type Ctx,
@@ -38,6 +39,7 @@ import { watchExternalChanges } from './externalChanges.ts'
 import { registerIpc, type DbHolder } from './ipc.ts'
 import { mcpConfig } from './mcpConfig.ts'
 import { createLiveCalendar } from './liveCalendar.ts'
+import { createExportRunner } from './pdf.ts'
 import { createReminderScheduler, type FiredStore } from './reminders.ts'
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
@@ -221,6 +223,11 @@ void app.whenReady().then(async () => {
   await ensureStarterTemplate({ tracker, actor: 'import', clientName: 'starter' })
   // Checklist items for document requirements saved before checklists existed.
   await syncDocumentChecklists({ tracker, actor: 'ui' })
+  // Recently Deleted: remove for good what has been there longer than trash_days
+  // (after the launch backup above, which still holds it).
+  await runTrashCleanup({ tracker, actor: 'ui', clientName: 'cleanup' }).catch((err: unknown) =>
+    console.error('[cleanup]', err),
+  )
 
   const db = holder
   const ui = (): Ctx => ({ tracker: db.tracker, actor: 'ui' })
@@ -260,9 +267,20 @@ void app.whenReady().then(async () => {
     }
   })
 
+  // CV PDF exports (from the app or MCP clients) are rendered here, then the
+  // window refreshes like after any other write.
+  const exportRunner = createExportRunner(
+    () => db.tracker,
+    () => {
+      liveCalendar.schedule()
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send(DATA_CHANGED_EVENT)
+    },
+  )
+
   const onDataChanged = () => {
     liveCalendar.schedule()
     void scheduler.tick().catch((err: unknown) => console.error('[reminders]', err))
+    void exportRunner.run()
   }
 
   // Writes by the MCP server: refresh the renderer, the live calendar and
@@ -330,6 +348,7 @@ void app.whenReady().then(async () => {
         }).show()
       },
     },
+    runExports: () => exportRunner.run(),
     takeNavigation: () => {
       const n = pendingNavigation
       pendingNavigation = null
@@ -340,6 +359,7 @@ void app.whenReady().then(async () => {
   await liveCalendar.write().catch((err: unknown) => console.error('[live calendar]', err))
   scheduler.start()
   external.start()
+  void exportRunner.run()
   app.on('will-quit', () => {
     scheduler.stop()
     liveCalendar.stop()
