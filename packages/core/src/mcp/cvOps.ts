@@ -51,6 +51,7 @@ import {
 import {
   addFileFromPath,
   deleteFile,
+  deleteFiles,
   fileKinds,
   getFile,
   linkFile,
@@ -444,6 +445,14 @@ export const CV_WRITE_OPS = {
       await deleteFile(ctx, i.id)
       return { deleted: i.id }
     },
+  }),
+
+  delete_files: write({
+    description:
+      'Move several stored files (and their attachments) to Recently Deleted at once; each can be restored on its own.',
+    input: z.strictObject({ ids: z.array(Id).min(1).max(500) }),
+    summary: async (_ctx, i) => `Delete ${i.ids.length} file${i.ids.length === 1 ? '' : 's'}`,
+    run: async (ctx, i) => deleteFiles(ctx, i.ids),
   }),
 
   restore_item: write({

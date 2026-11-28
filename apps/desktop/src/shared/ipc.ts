@@ -405,6 +405,10 @@ export const contract = {
   ),
   'files:update': ch<StoredFile>()(FileUpdate),
   'files:delete': ch<void>()(byId),
+  /** Several files to Recently Deleted; each restorable on its own. */
+  'files:deleteMany': ch<{ deleted: number }>()(
+    z.strictObject({ ids: z.array(Id).min(1).max(500) }),
+  ),
   'files:link': ch<void>()(FileLinkInput),
   'files:unlink': ch<void>()(FileLinkInput),
   /** Opens a temporary copy in the default app. */

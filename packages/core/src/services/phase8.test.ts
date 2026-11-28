@@ -20,7 +20,14 @@ import {
   updateCvEntry,
 } from './cv.ts'
 import { createDateEvent } from './events.ts'
-import { addFileFromPath, deleteFile, listFiles, storedPath, storeFileBytes } from './files.ts'
+import {
+  addFileFromPath,
+  deleteFile,
+  deleteFiles,
+  listFiles,
+  storedPath,
+  storeFileBytes,
+} from './files.ts'
 import { undoChanges } from './history.ts'
 import { requestWrite, setWriteMode, undoMcp } from '../mcp/gate.ts'
 import { createProgram, deleteProgram } from './programs.ts'
@@ -189,4 +196,14 @@ it('MCP CV and file writes are logged and can be undone', async () => {
   expect((await listTrash(ctx)).items.map((i) => i.type)).toEqual(
     expect.arrayContaining(['CV', 'File']),
   )
+})
+
+it('bulk-deletes files so each can be restored on its own', async () => {
+  const bytes = (t: string) => new TextEncoder().encode(t)
+  const a = await storeFileBytes(ctx, { bytes: bytes('a'), name: 'a.pdf' })
+  const b = await storeFileBytes(ctx, { bytes: bytes('b'), name: 'b.pdf' })
+  await deleteFiles({ ...ctx, batchId: crypto.randomUUID() }, [a.id, b.id])
+  expect(await listFiles(ctx)).toHaveLength(0)
+  await restoreItem(ctx, { entity: 'file', id: a.id })
+  expect((await listFiles(ctx)).map((f) => f.id)).toEqual([a.id])
 })

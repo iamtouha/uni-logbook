@@ -123,6 +123,7 @@ export const CHANNELS = [
   'files:addPaths',
   'files:update',
   'files:delete',
+  'files:deleteMany',
   'files:link',
   'files:unlink',
   'files:open',

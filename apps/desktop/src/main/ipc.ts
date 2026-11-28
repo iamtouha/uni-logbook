@@ -435,6 +435,7 @@ export function registerIpc(ctx: IpcContext): void {
     'files:addPaths': ({ paths, ...target }) => addPaths(paths, target),
     'files:update': (input) => core.updateFile(ui(), input),
     'files:delete': ({ id }) => core.deleteFile(ui(), id),
+    'files:deleteMany': ({ ids }) => core.deleteFiles(ui(), ids),
     'files:link': (input) => core.linkFile(ui(), input),
     'files:unlink': (input) => core.unlinkFile(ui(), input),
     'files:open': ({ id }) => openFile(ui(), id),

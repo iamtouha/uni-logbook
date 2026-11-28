@@ -256,6 +256,18 @@ export async function deleteFile(ctx: Ctx, id: string): Promise<void> {
   })
 }
 
+/**
+ * Soft-deletes several files at once. Each one is its own change batch, so
+ * Recently Deleted (and History) restores them one by one.
+ */
+export async function deleteFiles(ctx: Ctx, ids: string[]): Promise<{ deleted: number }> {
+  const list = [...new Set(ids)]
+  return write(ctx, async () => {
+    for (const id of list) await deleteFile({ ...ctx, batchId: crypto.randomUUID() }, id)
+    return { deleted: list.length }
+  })
+}
+
 export async function linkFile(ctx: Ctx, raw: unknown): Promise<void> {
   const input = FileLinkInput.parse(raw)
   await write(ctx, async () => {

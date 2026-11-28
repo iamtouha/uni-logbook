@@ -1,6 +1,6 @@
 // Files: every stored document in one gallery (or list), grouped by kind or
 // program, with an inspector to rename, attach, open and delete.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import type { FileView } from '@uni/core/shared'
 import { call, errorMessage, mutate, useQuery } from '../lib/api.ts'
 import { useNav } from '../lib/nav.tsx'
@@ -40,7 +40,9 @@ export function FilesScreen() {
   const all = useQuery('files:list', filter)
   const kinds = useQuery('files:kinds')
   const programs = useQuery('programs:list', {})
-  const [selected, setSelected] = useState<string | null>(null)
+  /** Selected file ids, in the order they were picked; `anchor` is where Shift-click ranges start. */
+  const [selection, setSelection] = useState<string[]>([])
+  const [anchor, setAnchor] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sheet, setSheet] = useState<null | 'link' | 'delete' | 'cleanup'>(null)
   const [cleaned, setCleaned] = useState<string | null>(null)
@@ -49,24 +51,63 @@ export function FilesScreen() {
     () => (all.data ?? []).filter((f) => !kind || (f.kind ?? '') === kind),
     [all.data, kind],
   )
+  const groups = useMemo(() => groupFiles(files, groupBy), [files, groupBy])
+  // Visible order (the grid's group order), for Shift-click ranges and ⌘A.
+  const order = useMemo(
+    () => (view === 'grid' ? groups.flatMap((g) => g.files) : files).map((f) => f.id),
+    [view, groups, files],
+  )
+  const picked = selection.filter((id) => order.includes(id))
+  const pickedSet = new Set(picked)
+  const selected = picked.length === 1 ? picked[0]! : null
   const file = files.find((f) => f.id === selected) ?? null
+  const pickedFiles = files.filter((f) => pickedSet.has(f.id))
+  const select = (ids: string[]) => {
+    setSelection(ids)
+    setAnchor(ids[ids.length - 1] ?? null)
+  }
+  const pick = (id: string, e: MouseEvent) => {
+    const mod = isMac ? e.metaKey : e.ctrlKey
+    if (e.shiftKey && anchor && order.includes(anchor)) {
+      const [a, b] = [order.indexOf(anchor), order.indexOf(id)].sort((x, y) => x - y)
+      const range = order.slice(a!, b! + 1)
+      setSelection(mod ? [...new Set([...picked, ...range])] : range)
+      return
+    }
+    if (mod) {
+      setSelection(pickedSet.has(id) ? picked.filter((x) => x !== id) : [...picked, id])
+      setAnchor(id)
+      return
+    }
+    select([id])
+  }
   const total = (all.data ?? []).reduce((n, f) => n + f.size, 0)
 
-  // Space opens Quick Look on the selected file, like Finder.
+  // Finder keys: Space = Quick Look, ⌘A = select all, Delete = move to Recently
+  // Deleted, Escape = clear the selection.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (e.key !== ' ' || !selected || t.closest('input, textarea, select, [contenteditable]'))
-        return
+      if (t.closest('input, textarea, select, [contenteditable]')) return
       if (document.querySelector('dialog[open]')) return
-      e.preventDefault()
-      void call('files:quickLook', { id: selected })
+      const mod = isMac ? e.metaKey : e.ctrlKey
+      if (e.key === ' ' && selected) {
+        e.preventDefault()
+        void call('files:quickLook', { id: selected })
+      } else if (mod && e.key.toLowerCase() === 'a') {
+        e.preventDefault()
+        setSelection(order)
+      } else if ((e.key === 'Backspace' || e.key === 'Delete') && picked.length) {
+        e.preventDefault()
+        setSheet('delete')
+      } else if (e.key === 'Escape' && picked.length) {
+        setSelection([])
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selected])
+  }, [selected, order, picked])
 
-  const groups = useMemo(() => groupFiles(files, groupBy), [files, groupBy])
   const kindChips = [
     { value: null as string | null, label: 'All', n: all.data?.length ?? 0 },
     ...(kinds.data ?? []).map((k) => ({
@@ -135,7 +176,7 @@ export function FilesScreen() {
           variant="primary"
           onClick={() =>
             void mutate('files:add', {}).then(
-              (added) => added[0] && setSelected(added[0].id),
+              (added) => added[0] && select([added[0].id]),
               (err: unknown) => setError(errorMessage(err)),
             )
           }
@@ -191,12 +232,14 @@ export function FilesScreen() {
                       <button
                         key={f.id}
                         type="button"
-                        aria-pressed={selected === f.id}
-                        onClick={() => setSelected(f.id)}
+                        aria-pressed={pickedSet.has(f.id)}
+                        onClick={(e) => pick(f.id, e)}
                         onDoubleClick={() => void call('files:open', { id: f.id })}
                         className={cx(
                           'flex flex-col gap-1.5 rounded-[9px] p-1.5 text-left',
-                          selected === f.id ? 'bg-accent-tint ring-2 ring-accent' : 'hover:bg-fill',
+                          pickedSet.has(f.id)
+                            ? 'bg-accent-tint ring-2 ring-accent'
+                            : 'hover:bg-fill',
                         )}
                       >
                         <span className="relative">
@@ -230,8 +273,8 @@ export function FilesScreen() {
             <ListTable
               label="Files"
               rows={files}
-              selectedId={selected}
-              onSelect={(f) => setSelected(f.id)}
+              selectedIds={pickedSet}
+              onSelect={(f, e) => pick(f.id, e)}
               onOpen={(f) => void call('files:open', { id: f.id })}
               columns={[
                 {
@@ -268,7 +311,13 @@ export function FilesScreen() {
           aria-label="File details"
           className="flex w-[300px] shrink-0 flex-col overflow-auto border-l border-line bg-surface-2"
         >
-          {file ? (
+          {pickedFiles.length > 1 ? (
+            <BulkInspector
+              files={pickedFiles}
+              onDelete={() => setSheet('delete')}
+              onClear={() => setSelection([])}
+            />
+          ) : file ? (
             <Inspector
               key={file.id}
               file={file}
@@ -280,6 +329,8 @@ export function FilesScreen() {
             <p className="m-0 px-4 py-6 text-center text-xs text-ink-3">
               Select a file to see where it is attached.
               <br />
+              {isMac ? '⌘' : 'Ctrl'}-click or Shift-click to select several.
+              <br />
               Press Space for Quick Look.
             </p>
           )}
@@ -288,17 +339,32 @@ export function FilesScreen() {
 
       {sheet === 'link' && file && <LinkSheet file={file} onClose={() => setSheet(null)} />}
       <ConfirmSheet
-        open={sheet === 'delete' && !!file}
-        title={`Delete “${file?.name ?? ''}”?`}
-        message="It moves to Recently Deleted with its attachments, and can be restored from there."
-        confirmLabel="Delete File"
+        open={sheet === 'delete' && pickedFiles.length > 0}
+        title={
+          pickedFiles.length === 1
+            ? `Delete “${pickedFiles[0]!.name}”?`
+            : `Delete ${pickedFiles.length} files?`
+        }
+        message={
+          pickedFiles.length === 1
+            ? 'It moves to Recently Deleted with its attachments, and can be restored from there.'
+            : 'They move to Recently Deleted with their attachments. Each can be restored on its own.'
+        }
+        confirmLabel={
+          pickedFiles.length === 1 ? 'Delete File' : `Delete ${pickedFiles.length} Files`
+        }
         onClose={() => setSheet(null)}
         onConfirm={() =>
-          file &&
-          void mutate('files:delete', { id: file.id }).then(() => {
-            setSheet(null)
-            setSelected(null)
-          })
+          void mutate('files:deleteMany', { ids: pickedFiles.map((f) => f.id) }).then(
+            () => {
+              setSheet(null)
+              setSelection([])
+            },
+            (err: unknown) => {
+              setSheet(null)
+              setError(errorMessage(err))
+            },
+          )
         }
       />
       <ConfirmSheet
@@ -345,6 +411,41 @@ function groupFiles(files: FileView[], by: GroupBy): { label: string; files: Fil
           : a.localeCompare(b),
     )
     .map(([label, files]) => ({ label, files }))
+}
+
+function BulkInspector({
+  files,
+  onDelete,
+  onClear,
+}: {
+  files: FileView[]
+  onDelete: () => void
+  onClear: () => void
+}) {
+  const size = files.reduce((n, f) => n + f.size, 0)
+  return (
+    <>
+      <div className="flex flex-col gap-1 border-b border-line px-4 py-3.5">
+        <span className="text-[15px] font-semibold">{files.length} files selected</span>
+        <span className="text-xs text-ink-2">{formatBytes(size)}</span>
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-1 border-b border-line px-4 py-3 text-xs">
+        {files.slice(0, 12).map((f) => (
+          <li key={f.id} className="flex min-w-0 items-center gap-1.5">
+            <ExtBadge ext={f.ext} />
+            <span className="truncate">{f.name}</span>
+          </li>
+        ))}
+        {files.length > 12 && <li className="text-ink-3">and {files.length - 12} more</li>}
+      </ul>
+      <div className="flex flex-col gap-1.5 px-4 py-3">
+        <Button variant="danger" onClick={onDelete}>
+          Move {files.length} Files to Recently Deleted
+        </Button>
+        <Button onClick={onClear}>Clear Selection</Button>
+      </div>
+    </>
+  )
 }
 
 function Inspector({
