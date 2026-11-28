@@ -112,7 +112,7 @@ async function checkTarget(ctx: Ctx, programId: string, checklistItemId: string 
     throw new CoreError('That checklist item belongs to another program')
 }
 
-/** Inner: links a file (idempotent). */
+/** Idempotent. */
 async function putLink(
   ctx: Ctx,
   fileId: string,
@@ -302,8 +302,6 @@ export async function unlinkFile(ctx: Ctx, raw: unknown): Promise<void> {
     await logChange(ctx, 'file_link', before.id, 'delete', before, after)
   })
 }
-
-// ── Reading ────────────────────────────────────────────────────────────────
 
 async function views(ctx: Ctx, rows: StoredFile[]): Promise<FileView[]> {
   if (rows.length === 0) return []

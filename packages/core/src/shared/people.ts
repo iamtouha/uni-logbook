@@ -24,7 +24,6 @@ export const CHECKLIST_LABELS: Record<ChecklistStatus, string> = {
   not_needed: 'Not needed',
 }
 
-/** Default for the follow-up-days setting. */
 export const DEFAULT_FOLLOW_UP_DAYS = 10
 /** Setting naming the count field that holds how many letters a program needs. */
 export const LETTER_COUNT_FIELD_SETTING = 'letter_count_field'
@@ -32,7 +31,6 @@ export const DEFAULT_LETTER_COUNT_FIELD = 'lor_count'
 /** Missing letters warn this many days before the earliest deadline. */
 export const LETTER_WINDOW_DAYS = 14
 
-/** A letter that has arrived. */
 export function isLetterIn(status: LetterStatus): boolean {
   return status === 'submitted' || status === 'confirmed'
 }

@@ -42,8 +42,6 @@ import { getSetting, homeTimezone } from './settings.ts'
 /** Reminders for generated letter reminders: two days ahead and on the day. */
 const LETTER_REMIND = [2, 0]
 
-// ── Recommenders ───────────────────────────────────────────────────────────
-
 async function requireRecommender(ctx: Ctx, id: string): Promise<Recommender> {
   const [row] = await db(ctx)
     .select()
@@ -93,8 +91,6 @@ export async function deleteRecommender(ctx: Ctx, id: string): Promise<void> {
     await logChange(ctx, 'recommender', id, 'delete', before, after)
   })
 }
-
-// ── Letter requests ────────────────────────────────────────────────────────
 
 async function liveRequests(
   ctx: Ctx,
@@ -215,8 +211,6 @@ async function deleteRequestInner(ctx: Ctx, before: LetterRequest): Promise<void
 export async function deleteLetterRequest(ctx: Ctx, id: string): Promise<void> {
   await write(ctx, async () => deleteRequestInner(ctx, await requireRequest(ctx, id)))
 }
-
-// ── Views ──────────────────────────────────────────────────────────────────
 
 const programRef = {
   id: program.id,

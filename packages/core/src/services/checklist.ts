@@ -135,8 +135,6 @@ export async function syncDocumentChecklists(ctx: Ctx): Promise<number> {
   return added
 }
 
-// ── Manual items ───────────────────────────────────────────────────────────
-
 async function requireItem(ctx: Ctx, id: string): Promise<ChecklistItem> {
   const [row] = await db(ctx)
     .select()

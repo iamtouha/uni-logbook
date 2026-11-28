@@ -154,8 +154,6 @@ export function parseLooseDate(text: string, today: string): LooseDate | null {
   return null
 }
 
-// ── Zoned moments ──────────────────────────────────────────────────────────
-
 /** Wall time used for a deadline that has no time of its own. */
 export const DEADLINE_DEFAULT_TIME = '23:59'
 /** Home-zone wall time at which "N days before" reminders fire. */
@@ -186,7 +184,6 @@ export function zonedInstant(date: string, time: string, timezone: string): Date
   return fromZonedTime(`${date}T${time}:00`, timezone)
 }
 
-/** Wall-clock date and time of an instant in a zone. */
 export function wallClock(at: Date, timezone: string): { date: string; time: string } {
   return {
     date: formatInTimeZone(at, timezone, 'yyyy-MM-dd'),
@@ -300,8 +297,6 @@ export function countdownSpan(c: Countdown): string {
 export function countdownText(c: Countdown): string {
   return c.overdue ? `${countdownSpan(c)} ago` : `in ${countdownSpan(c)}`
 }
-
-// ── Rules on date events ───────────────────────────────────────────────────
 
 export type VerifyInput = { verified: boolean; isEstimated: boolean; timezoneAssumed: boolean }
 export type UnverifiedReason = 'not_verified' | 'estimated' | 'timezone_assumed'

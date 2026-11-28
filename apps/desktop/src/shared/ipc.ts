@@ -345,12 +345,12 @@ export const contract = {
       openAtLogin: z.boolean().optional(),
     }),
   ),
-  /** Shows a sample notification. */
   'updates:status': ch<UpdateStatus>()(none),
   'updates:check': ch<void>()(none),
   /** Restarts into a downloaded update, or opens the release page (notify mode). */
   'updates:install': ch<void>()(none),
   'updates:setSettings': ch<UpdateStatus>()(z.strictObject({ autoCheck: z.boolean() })),
+  /** Shows a sample notification. */
   'reminders:test': ch<void>()(none),
 
   'contacts:list': ch<ContactView[]>()(none),

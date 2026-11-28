@@ -20,8 +20,6 @@ import {
   type FieldType,
 } from '../enums.ts'
 
-// ── Primitives ─────────────────────────────────────────────────────────────
-
 export const Id = z.uuid()
 export const IsoDate = z.iso.date()
 export const WallTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm (24-hour)')
@@ -55,8 +53,6 @@ export const FieldScope = z.union([
   z.literal('global'),
   z.string().regex(/^program:[0-9a-f-]{36}$/, 'Scope is global or program:<id>'),
 ])
-
-// ── Programs ───────────────────────────────────────────────────────────────
 
 const programFields = {
   university: text(200).min(1, 'University is required'),
@@ -113,8 +109,6 @@ export const RankingUpdate = z.strictObject({
   patch: RankingInput.omit({ programId: true }).partial(),
 })
 
-// ── Program list filters ───────────────────────────────────────────────────
-
 export const FIELD_FILTER_OPS = ['eq', 'neq', 'contains', 'empty', 'not_empty', 'gt', 'lt'] as const
 export const FieldFilter = z.strictObject({
   key: FieldKey,
@@ -156,8 +150,6 @@ export const SavedViewUpdate = z.strictObject({
     sortOrder: z.int().optional(),
   }),
 })
-
-// ── Field definitions ──────────────────────────────────────────────────────
 
 export const SelectOption = z.strictObject({
   value: z
@@ -256,8 +248,6 @@ export const FieldDefinitionUpdate = z.strictObject({
   }),
 })
 
-// ── Field values ───────────────────────────────────────────────────────────
-
 export const TestRequirementValue = z.strictObject({
   test: text(40).min(1, 'Name the test, e.g. IELTS'),
   overall: z.number().min(0).nullish(),
@@ -290,8 +280,6 @@ export const SetFieldValue = z.strictObject({
 export type SetFieldValue = z.infer<typeof SetFieldValue>
 
 export const AttachField = z.strictObject({ programId: Id, fieldId: Id })
-
-// ── Templates ──────────────────────────────────────────────────────────────
 
 export const TemplateItems = z.strictObject({
   fields: z
@@ -389,8 +377,6 @@ export const TemplateFile = z.object({
 })
 export type TemplateFile = z.infer<typeof TemplateFile>
 
-// ── Date events ────────────────────────────────────────────────────────────
-
 const RemindDaysBefore = z
   .array(z.int().min(0, 'Use 0 or more days').max(365, 'At most 365 days'))
   .max(10, 'At most 10 reminders')
@@ -456,8 +442,6 @@ export const DashboardInput = z.strictObject({ tagField: FieldKey.nullish() })
 export const DigestInput = z.strictObject({ days: z.int().min(1).max(30).optional() })
 export const DEFAULT_DIGEST_DAYS = 7
 
-// ── Checklist ──────────────────────────────────────────────────────────────
-
 export const ChecklistStatusSchema = z.enum(CHECKLIST_STATUSES)
 
 export const ChecklistItemCreate = z.strictObject({
@@ -481,8 +465,6 @@ export const ChecklistItemUpdate = z.strictObject({
   }),
 })
 
-// ── Contacts and outreach ──────────────────────────────────────────────────
-
 const contactFields = {
   name: text(200).min(1, 'Name is required'),
   email: optText(200),
@@ -495,7 +477,6 @@ const contactFields = {
 
 export const ContactInput = z.strictObject({
   ...contactFields,
-  /** Programs to link the new contact to. */
   programIds: z.array(Id).max(50).optional(),
 })
 export type ContactInput = z.input<typeof ContactInput>
@@ -534,8 +515,6 @@ export const OutreachFilter = z.strictObject({
   contactId: Id.optional(),
 })
 
-// ── Recommenders and letters ───────────────────────────────────────────────
-
 const recommenderFields = {
   name: text(200).min(1, 'Name is required'),
   email: optText(200),
@@ -564,8 +543,6 @@ export const LetterRequestUpdate = z.strictObject({
     reminderDue: IsoDate.nullish(),
   }),
 })
-
-// ── Spending ───────────────────────────────────────────────────────────────
 
 const Amount = z.number().nonnegative().max(1_000_000_000)
 const Category = text(60).min(1, 'Pick a category')
@@ -638,8 +615,6 @@ export const ConvertInput = z.strictObject({
   /** Defaults to the home currency. */
   to: Currency.optional(),
 })
-
-// ── CV ─────────────────────────────────────────────────────────────────────
 
 const Markdown = (max = 20_000) => z.string().max(max)
 
@@ -794,8 +769,6 @@ export const CvExportRequest = z.strictObject({
 })
 export type CvExportRequest = z.input<typeof CvExportRequest>
 
-// ── Files ──────────────────────────────────────────────────────────────────
-
 const fileFields = {
   name: text(255).min(1, 'Name the file'),
   kind: optText(60),
@@ -828,14 +801,10 @@ export const AddFilePath = z.strictObject({
 })
 export type AddFilePath = z.input<typeof AddFilePath>
 
-// ── Recently Deleted ───────────────────────────────────────────────────────
-
 export const TrashRef = z.strictObject({ entity: z.string().regex(/^[a-z_]{1,40}$/), id: Id })
 export type TrashRef = z.infer<typeof TrashRef>
 export const TRASH_DAYS_SETTING = 'trash_days'
 export const TrashDays = z.int().min(1).max(365)
-
-// ── Profile ────────────────────────────────────────────────────────────────
 
 const Score = z.number().min(0).max(10_000)
 export const TestScoreInput = z.strictObject({
@@ -868,8 +837,6 @@ export const ProfileUpdate = z.strictObject({
   degreesHeld: z.array(DegreeHeldInput).max(10).optional(),
 })
 export type ProfileUpdate = z.input<typeof ProfileUpdate>
-
-// ── Spreadsheet import ─────────────────────────────────────────────────────
 
 /** Built-in program targets a column can map to. */
 export const PROGRAM_IMPORT_FIELDS = [
@@ -958,8 +925,6 @@ export const ImportOptions = z.strictObject({
   /** Skip rows whose university, department and program name match a live program. */
   skipDuplicates: z.boolean().default(true),
 })
-
-// ── Export ─────────────────────────────────────────────────────────────────
 
 export const EXPORT_FORMATS = ['xlsx', 'csv'] as const
 export type ExportFormat = (typeof EXPORT_FORMATS)[number]

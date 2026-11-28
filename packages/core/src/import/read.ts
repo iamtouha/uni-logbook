@@ -23,7 +23,6 @@ export type SheetData = {
 
 export type Workbook = { fileName: string; sheets: SheetData[] }
 
-/** Largest spreadsheet the importer reads. */
 export const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024
 const MAX_ROWS = 5000
 

@@ -17,8 +17,6 @@ import type { ColumnTarget, ImportMapping } from '../shared/schemas.ts'
 
 const lower = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
 
-// ── University & department ────────────────────────────────────────────────
-
 /**
  * "Northbridge University — Computer Science" → university + department.
  * Splits on the first spaced em dash; a spaced en dash or hyphen is used only
@@ -39,8 +37,6 @@ export function splitUniversityDepartment(text: string): {
   return { university: text.trim(), department: null }
 }
 
-// ── Verified markers ───────────────────────────────────────────────────────
-
 /**
  * Whether a cell says its value was checked: "3 (verified)" → true.
  * "confirm", "Not confirmed", "unverified" and plain values → false.
@@ -55,8 +51,6 @@ export function isMarkedVerified(text: string): boolean {
 export function asksToConfirm(text: string): boolean {
   return /\bconfirm|\bnot verified\b|\bunverified\b|\?/.test(lower(text))
 }
-
-// ── Policies (GRE and the like) ────────────────────────────────────────────
 
 const POLICY_PATTERNS: [RegExp, PolicyValue][] = [
   [/\bnot\s+required\b|\bno\s+longer\s+required\b|\bwaived\b/, 'not_required'],
@@ -84,8 +78,6 @@ export function parsePolicy(text: string): PolicyValue | null {
   return best?.value ?? null
 }
 
-// ── Numbers, booleans ──────────────────────────────────────────────────────
-
 /** First whole number in the text: "3 (verified)" → 3, "At least 2" → 2. */
 export function parseCount(text: string): number | null {
   const m = /\d+/.exec(text)
@@ -105,8 +97,6 @@ export function parseBoolean(text: string): boolean | null {
   if (/^(no|n|false|0|✗|✘|-)\b/.test(t) || t === '—') return false
   return null
 }
-
-// ── Funding ────────────────────────────────────────────────────────────────
 
 /**
  * Funding model from the leading keyword of a cell such as
@@ -128,8 +118,6 @@ export function parseFundingModel(text: string): FundingModel | null {
   if (/\bself\b|\bself-funded\b|\bprivate\b/.test(lead)) return 'self_funded'
   return null
 }
-
-// ── Stage, degree level, program type ──────────────────────────────────────
 
 const STAGE_PATTERNS: [RegExp, Stage][] = [
   [/\bwithdr[ae]w/, 'withdrawn'],
@@ -180,8 +168,6 @@ export function parseProgramType(text: string): ProgramType | null {
   return null
 }
 
-// ── Select options ─────────────────────────────────────────────────────────
-
 /** Option value for a spreadsheet label: "Reach" → "reach", "Tier 1" → "tier_1". */
 export function optionValue(label: string): string {
   const v = label
@@ -208,8 +194,6 @@ export function rankingFromHeader(header: string): { system: string; year: numbe
     year: m[2] ? Number(m[2]) : null,
   }
 }
-
-// ── Suggested mapping ──────────────────────────────────────────────────────
 
 type FieldTarget = Extract<ColumnTarget, { kind: 'field' }>
 const field = (key: string, create: NonNullable<FieldTarget['create']>, ownValue?: boolean) =>

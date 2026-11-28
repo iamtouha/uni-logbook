@@ -26,8 +26,6 @@ import { db, logChange, notFound, now, write, type Ctx } from './context.ts'
 import { requireProgram } from './programs.ts'
 import { getSetting, homeTimezone, putSetting } from './settings.ts'
 
-// ── Settings ───────────────────────────────────────────────────────────────
-
 export async function getSpendingSettings(ctx: Ctx): Promise<SpendingSettings> {
   const parsed = SpendingSettings.safeParse(await getSetting(ctx, SPENDING_SETTINGS_KEY))
   return parsed.success ? parsed.data : DEFAULT_SPENDING_SETTINGS
@@ -66,8 +64,6 @@ export async function updateSpendingSettings(ctx: Ctx, raw: unknown): Promise<Sp
     return next
   })
 }
-
-// ── Expenses ───────────────────────────────────────────────────────────────
 
 export async function requireExpense(ctx: Ctx, id: string): Promise<Expense> {
   const [row] = await db(ctx)
@@ -186,8 +182,6 @@ export async function deleteExpense(ctx: Ctx, id: string): Promise<void> {
     await syncPaymentDue(ctx, after!)
   })
 }
-
-// ── Views ──────────────────────────────────────────────────────────────────
 
 /** Live expenses (those of deleted programs are hidden), due first, then newest paid. */
 export async function listExpenses(ctx: Ctx, raw: unknown = {}): Promise<ExpenseView[]> {

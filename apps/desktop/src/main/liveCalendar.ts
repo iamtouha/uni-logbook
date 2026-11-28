@@ -9,7 +9,6 @@ export type LiveCalendar = {
   info: () => LiveCalendarInfo
   /** Rewrites the file soon (changes in quick succession are written once). */
   schedule: () => void
-  /** Rewrites the file now. */
   write: () => Promise<void>
   stop: () => void
 }
