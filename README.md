@@ -1,6 +1,6 @@
 # Uni Tracker
 
-A local-only desktop app (Electron, macOS and Windows) for tracking applications to academic programs: custom requirement fields and templates, a deadline calendar with reminders, outreach and recommendation letters, and an MCP server so Claude and other MCP clients can read and update the tracker. Everything stays in one SQLite file on your machine.
+A local-only desktop app (Electron, macOS and Windows) for tracking applications to academic programs: custom requirement fields and templates, a deadline calendar with reminders, outreach and recommendation letters, and an MCP server so Claude and other MCP clients can read and update the tracker. Everything stays in one SQLite file on your machine; the only network call is fetching exchange rates when you click Update Rates in Spending.
 
 See [PLAN.md](PLAN.md) for the design and [CLAUDE.md](CLAUDE.md) for development rules.
 

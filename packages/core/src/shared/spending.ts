@@ -1,7 +1,13 @@
 // Spending rules shared by core services and the renderer. Web-safe.
 // Amounts keep their own currency; totals convert to the home currency with
-// rates I type in (no network), and never guess a missing rate.
-import type { ExpenseView, ProgramRef, SpendingSummary, SpendingTotals } from './model.ts'
+// the saved rates (typed in, or fetched when I ask), and never guess a missing rate.
+import type {
+  Conversion,
+  ExpenseView,
+  ProgramRef,
+  SpendingSummary,
+  SpendingTotals,
+} from './model.ts'
 import type { SpendingSettings } from './schemas.ts'
 
 export const SPENDING_SETTINGS_KEY = 'spending_settings'
@@ -42,6 +48,36 @@ export function toHome(amount: number, currency: string, s: SpendingSettings): n
   if (currency === s.homeCurrency) return amount
   const r = s.rates.find((x) => x.currency === currency)
   return r ? roundMoney(amount * r.rate) : null
+}
+
+/** Home units per one `currency`: 1 for the home currency itself, else the saved rate. */
+function leg(currency: string, s: SpendingSettings): { rate: number; asOf: string | null } | null {
+  if (currency === s.homeCurrency) return { rate: 1, asOf: null }
+  const r = s.rates.find((x) => x.currency === currency)
+  return r ? { rate: r.rate, asOf: r.asOf } : null
+}
+
+/** The currency (from, then to) that has no rate, or null when both convert. */
+export function missingRate(from: string, to: string, s: SpendingSettings): string | null {
+  if (from === to) return null
+  return [from, to].find((c) => !leg(c, s)) ?? null
+}
+
+/** Converts between any two currencies; two foreign ones go through the home currency. */
+export function convertAmount(
+  amount: number,
+  from: string,
+  to: string,
+  s: SpendingSettings,
+): Conversion | null {
+  if (from === to) return { amount, from, to, result: amount, rate: 1, asOf: null }
+  if (!s.homeCurrency) return null
+  const a = leg(from, s)
+  const b = leg(to, s)
+  if (!a || !b) return null
+  const rate = a.rate / b.rate
+  const dates = [a.asOf, b.asOf].filter((d): d is string => d !== null).sort()
+  return { amount, from, to, result: roundMoney(amount * rate), rate, asOf: dates[0] ?? null }
 }
 
 type Bucket = SpendingTotals

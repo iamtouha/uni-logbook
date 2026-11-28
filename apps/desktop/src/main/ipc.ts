@@ -351,6 +351,7 @@ export function registerIpc(ctx: IpcContext): void {
     'spending:summary': (input) => core.spendingSummary(ui(), input ?? {}),
     'spending:getSettings': () => core.getSpendingSettings(ui()),
     'spending:setSettings': (input) => core.updateSpendingSettings(ui(), input),
+    'spending:fetchRates': (input) => core.fetchExchangeRates(input),
 
     'digest:get': (input) => core.digest(ui(), input ?? {}),
 

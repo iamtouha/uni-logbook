@@ -313,6 +313,27 @@ export type SpendingSummary = SpendingTotals & {
   overdue: number
 }
 
+/** Rates fetched on request; nothing is saved until the settings are. */
+export type FetchedRates = {
+  /** The rates' own date (the source updates daily). */
+  asOf: string
+  /** Home units per one unit of each currency, with source 'online'. */
+  rates: { currency: string; rate: number; asOf: string; source: 'online' }[]
+  /** Requested currencies the source does not cover. */
+  missing: string[]
+}
+
+export type Conversion = {
+  amount: number
+  from: string
+  to: string
+  result: number
+  /** `to` units per one `from`. */
+  rate: number
+  /** Date of the older rate used; null when no rate was needed. */
+  asOf: string | null
+}
+
 // ── Daily digest ───────────────────────────────────────────────────────────
 
 export type Digest = {

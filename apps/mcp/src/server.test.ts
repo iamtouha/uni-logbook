@@ -55,6 +55,7 @@ it('lists every tool with an object schema, and every read tool answers', async 
     get_program: { nameQuery: 'uni a physics' },
     search: { text: 'physics' },
     get_change_status: { id: crypto.randomUUID() },
+    convert_currency: { amount: 5, from: 'USD', to: 'USD' },
   }
   for (const name of Object.keys(READ_OPS)) {
     const r = await client.callTool({ name, arguments: args[name] ?? {} })

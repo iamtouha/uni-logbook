@@ -27,6 +27,7 @@ import {
   ExpenseCreate,
   ExpenseFilter,
   ExpenseUpdate,
+  FetchRatesInput,
   MarkExpensePaid,
   SpendingSettingsUpdate,
   SpendingSummaryInput,
@@ -67,6 +68,7 @@ import {
   type Digest,
   type Expense,
   type ExpenseView,
+  type FetchedRates,
   type SpendingSettings,
   type SpendingSummary,
   type DateEvent,
@@ -326,6 +328,8 @@ export const contract = {
   'spending:summary': ch<SpendingSummary>()(SpendingSummaryInput.optional()),
   'spending:getSettings': ch<SpendingSettings>()(none),
   'spending:setSettings': ch<SpendingSettings>()(SpendingSettingsUpdate),
+  /** Asks currency-api for the latest rates (main process); saves nothing. */
+  'spending:fetchRates': ch<FetchedRates>()(FetchRatesInput),
 
   'digest:get': ch<Digest>()(DigestInput.optional()),
 
