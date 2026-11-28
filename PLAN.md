@@ -1,0 +1,396 @@
+# Uni Application Tracker — Build Plan (v2.1)
+
+A **local desktop app (Electron)** for tracking applications to **any academic program**: bachelor's, master's, PhD, diplomas and certificates, exchange semesters, postdocs, fellowships and scholarships, in any country. Nothing about a degree type or region is built in. Each program's requirements are **custom fields** that I define. A **calendar** shows when applications open, the deadlines, interviews and follow-ups. A built-in **MCP server** lets LLM clients (Claude Desktop, Claude Code and others) read and update the tracker.
+
+It replaces `Application_Tracker_2027.xlsx`. This file is meant to be read by Claude Code; build it phase by phase (section 8).
+
+**Changes in v2.1 (decided 28 Nov 2026):**
+- **No built-in tiers.** There are no tier rules, no computed tier and no `tier_override`. A tier is just a custom `select` field (e.g. `tier` with options high / medium / low). Any field can be marked **show as tag**, and is then shown in lists, the table and the calendar as a `key:value` chip, e.g. `tier:high`.
+- **Database driver: `node:sqlite`** (built into Node 24 and into Electron's Node). No native module, so no `better-sqlite3` and no `@electron/rebuild`. The MCP server runs on plain Node 24.
+- **MCP default write mode: ask.**
+- The UI is a **native macOS-style app** (sidebar source list, compact toolbars, tables, inspectors, sheets), not a web page. Design canvas: Uni Application Tracker artifact.
+
+---
+
+## 1. Goals and non-goals
+
+**Goals**
+1. **Works for any academic program, anywhere.** Programs differ in what they ask for, how intakes work, currencies, grading scales and portals. So requirements are not hard-coded columns. I set up each program's requirements from fields I define, then **save that setup as a template** (e.g. "US programs", "PhD", "Scholarship X") to reuse on the next program.
+2. **Never miss a date.** Application opening dates, several deadlines per program, interviews and decision dates. Each is stored in the university's time zone and shown in mine (Asia/Dhaka), in a calendar view and on a dashboard, with desktop notifications.
+3. **Professor outreach and recommendation letters.** Track the emails I've sent, follow-ups due, and which letters are still missing before each deadline.
+4. **A verification trail.** Every requirement value can carry a source URL, a verified flag and a "checked on" date, so guessed values stand out.
+5. **LLM access via MCP.** An LLM can answer "what's due in the next 2 weeks?", "add this program from this page I pasted" or "log that Prof. X replied", working on my real data. All of its writes are logged and can be undone.
+6. **Local and private.** One SQLite file on my Mac, no account and no cloud. Import from and export to `.xlsx`/CSV.
+
+**Non-goals (for now):** multiple users or sync; storing portal passwords (never); scraping university sites inside the app (an LLM can do the research and then write the results through MCP).
+
+---
+
+## 2. Stack
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Shell | **Electron** via **electron-vite**, with TypeScript strict | `contextIsolation: true`, `nodeIntegration: false`, sandboxed renderer |
+| UI | React + Tailwind + shadcn/ui; TanStack Table (grid); **FullCalendar** (`@fullcalendar/react`, MIT core: dayGrid, timeGrid, list) | Native macOS look |
+| DB | **SQLite via `node:sqlite`** + **Drizzle ORM** (`sqlite-proxy` driver over `node:sqlite`) and drizzle-kit migrations | WAL mode on, because the app and the MCP server open the same file |
+| Validation | `zod`, shared by the IPC layer, forms and MCP tool schemas | |
+| Dates | `date-fns` + `date-fns-tz` | |
+| Import/export | `exceljs` (xlsx with hyperlinks), `papaparse` (CSV), `ics` | |
+| MCP | `@modelcontextprotocol/sdk` (TypeScript), stdio transport | |
+| Packaging | `electron-builder` → macOS `.dmg` | No native modules to rebuild |
+| Tests | Vitest (core + MCP), Playwright for Electron (a few end-to-end flows) | |
+
+### Repo layout (npm workspaces)
+```
+packages/core/      # schema, migrations, domain logic (dates, requirements, tags), zod types — no Electron imports
+apps/desktop/       # Electron main + preload + React renderer
+apps/mcp/           # MCP server (stdio); uses packages/core directly against the same DB file
+fixtures/           # Application_Tracker_2027.xlsx copy for importer tests
+```
+**Rule:** all business logic lives in `packages/core`. The Electron main process and the MCP server are thin layers on top of it, so the UI and LLMs always follow the same rules.
+
+### Where the data lives
+- DB: `~/Library/Application Support/Uni Tracker/tracker.db` (Electron `app.getPath('userData')`). The app and the MCP server both honour the `TRACKER_DB` env var, falling back to that same path.
+- Backups: `…/Uni Tracker/backups/tracker-YYYYMMDD-HHmm.db`, written automatically on launch (keep the last 20) and on demand.
+
+### SQLite driver (decided)
+`node:sqlite` ships with Node 24 and with the Node inside Electron, so one code path in `packages/core` serves both the app and the MCP server, with nothing to compile. Drizzle talks to it through the `sqlite-proxy` driver. Migrations are generated by drizzle-kit and bundled into a TS module, so no migration files are read from disk at runtime.
+
+---
+
+## 3. Data model
+
+All tables have `id` (uuid), `created_at`, `updated_at` and `deleted_at` (soft delete).
+
+### Built-in, typed entities (true for every program)
+
+**program**
+- `university`, `department`, `program_name`, `country`, `city`
+- `degree`: free text with suggestions taken from what I've entered before (PhD, MSc, MEng, MA, MRes, BSc, LLM, Diploma…)
+- `program_type`: `degree | exchange | short_course | postdoc | fellowship | scholarship | other`
+- `degree_level`: `bachelors | masters | doctoral | postdoctoral | diploma_certificate | none | other`
+- `intake`: free text (e.g. "Fall 2027", "WS 2027/28", "April 2027", "Semester 1 2027"), plus an optional `intake_start` date
+- `language_of_instruction`, `duration_months`, `program_url`, `portal_url`, `portal_username`
+- `tuition`: amount + currency + period
+- `funding_model`: `central | professor_grant | mixed | scholarship | self_funded | unknown`, plus `funding_notes`
+- `priority` (1–5), `tags` (JSON), `notes` (markdown)
+- `stage`: `researching | contacting | preparing | submitted | interview | offer | accepted | rejected | declined | withdrawn`
+
+**ranking**: zero or more per program. Informational only (no tier is computed from it).
+- `system` (QS, THE, ARWU, national, subject ranking, …), `year`
+- `rank_text` (as published: "20", "=228", "701–710"), `rank_min` (int, parsed lower bound)
+
+**contact** (`name`, `email`, `role`, `profile_url`, `lab_name`, `lab_url`, `research_fit`) and **program_contact** (many-to-many).
+
+**outreach**
+- `contact_id`, `program_id?`, `sent_at`, `subject`, `summary`
+- `reply_status`: `waiting | positive | no_funding | negative | no_reply`, `replied_at`
+- `follow_up_due`, `next_step`
+
+**recommender** (`name`, `email`, `relation`) and **letter_request** (`recommender_id`, `program_id`, `requested_at`, `status: pending | invited | submitted | confirmed`, `reminder_due`).
+
+**checklist_item**
+- `program_id`, `title`, `status: todo | in_progress | done | not_needed`, `due_date?`, `link`
+- `field_value_id?`: set when the item comes from a document-type requirement
+
+**my_profile** (single row): home time zone, test scores (e.g. IELTS overall + 4 bands, GRE, TOEFL; each with a test date and expiry), GPA(s), degrees held. Used to check requirements automatically.
+
+### Flexible requirements: custom fields
+
+**field_definition**
+- `key` (slug, unique), `label`, `group` (e.g. Tests, Documents, Eligibility, Funding, Other), `help_text`
+- `type`, one of:
+  - `text`, `long_text`, `number`, `boolean`, `date`, `url`
+  - `select` / `multi_select` (with `options` JSON)
+  - `count` (e.g. number of LORs), `money` (amount + currency)
+  - `test_requirement`: `{test: "IELTS", overall: 6.5, min_band: 6.0, bands: {W: 6.0}}`. Compared against `my_profile`.
+  - `document`: a requirement that is something to submit (SOP, CV, writing sample, portfolio). Produces a checklist item.
+  - `policy`: `required | optional | not_required | not_accepted | unknown`, for things like the GRE, an interview or an application fee waiver
+- `applies_to` (JSON filter: `degree_level[]`, `country[]`; empty = all)
+- `show_in_table` (default visibility), `sort_order`
+- `show_as_tag` (bool): the value is shown as a `key:value` chip in lists, the table and the calendar (e.g. `tier:high`). Mainly for `select` fields; a `multi_select` shows one chip per value.
+- `scope`: `global` or `program:<id>`, for a one-off field that only one program has
+
+**field_value**
+- `program_id`, `field_id`, `value` (JSON, validated against the field type by zod in `core`)
+- `source_url`, `verified` (bool), `checked_at`, `is_estimated` (bool), `note`
+
+**requirement_template**: a saved, reusable requirement setup. I make templates myself; none are built in for any country or degree.
+- Contents (`items` JSON):
+  - the fields to include, with optional default values (e.g. GRE = `not_required`, LORs = 3)
+  - default checklist items
+  - optional default date events, written as a month and day with a time zone (e.g. "final deadline ~Dec 15, America/New_York"). They are created with `is_estimated = true`.
+- Also: `name`, `description`, `tags`, `version`.
+- **Two ways to make one:**
+  1. **Save as template** from any program's Requirements tab. It copies that program's current field set (and, optionally, its values, checklist and dates) into a new template, e.g. "US programs".
+  2. Build one from scratch in the Fields and templates screen.
+- **Applying** to a new or existing program:
+  - Pick one or more templates; they stack, e.g. "US programs" + "PhD" + "Fulbright".
+  - A preview shows what will be added. Where two templates set the same field, the later one wins, and the preview shows the conflict.
+  - Existing values are never overwritten without a prompt.
+- **Templates stay linked to the programs made from them.** When I edit a template, the app lists those programs and offers to push the new fields to them, showing a diff first. Programs made from the template are never changed silently.
+- **Sharing:** export and import templates as JSON, so I can reuse them on another machine or share them with friends who apply too.
+- **Seeds:** only one optional neutral starter, "Basic application" (CV, transcripts, English test, LORs, application fee). Everything else comes from me.
+
+I can add fields at any time, add a one-off field to a single program, and turn any program's setup into a new template.
+
+**program_template** (`program_id`, `template_id`, `template_version`, `applied_at`): records which template versions shaped each program, so template updates can be offered later.
+
+### Dates: one table drives the calendar
+
+**date_event**
+- `program_id?`, `contact_id?`, `outreach_id?`, `letter_request_id?`
+- `kind`: `application_opens | priority_deadline | funding_deadline | final_deadline | scholarship_deadline | lor_deadline | document_deadline | interview | test_date | decision_expected | offer_response | follow_up | custom`, plus `label`
+- `date` (date), `time?` (default 23:59 for deadlines), `timezone` (IANA, e.g. `America/New_York`; `timezone_assumed` bool when guessed)
+- `end_date?`: for windows such as "applications open Sep 1 – Dec 15", stored as one span
+- `is_estimated` (bool; e.g. inferred from last year), `source_url`, `verified`, `note`
+- `remind_days_before` (JSON, default `[14, 7, 2, 0]`)
+
+Follow-ups and letter reminders are generated automatically as `date_event` rows when an outreach or letter request is saved. Editing the source record updates the event.
+
+### Audit log (needed for MCP)
+**change_log**
+- `at`, `actor` (`ui | mcp | import`), `client_name` (the MCP client's name, when given), `session_id`
+- `entity`, `entity_id`, `op` (`create | update | delete`), `before` (JSON), `after` (JSON), `undone_at`
+
+Any `mcp` change can be undone from the UI: per change, or "undo everything from this MCP session".
+
+### Settings
+Key/value rows: follow-up days (10), notifications on/off, MCP write access (off / ask in-app / on; default **ask**). The home time zone lives on `my_profile`.
+
+### Rules enforced in `packages/core` (unit-tested)
+- **Tags**: a field with `show_as_tag` renders as `key:value` (one chip per value for `multi_select`); empty values render no chip.
+- **Time**: all date math goes through `core/dates.ts`. A deadline's moment is `date + time` in its `timezone`, converted to the home time zone for display. Countdowns handle DST changes.
+- **Next deadline** for a program: the earliest upcoming event whose kind ends in `_deadline`.
+- **Unverified**: a field value or date event without `verified`, or with `is_estimated` or `timezone_assumed`. Shown as a badge everywhere.
+- **Eligibility check**: a `test_requirement` is compared with `my_profile` (overall, minimum band, per-band minimums, and score expiry vs the deadline). The result is meets / doesn't meet / check manually.
+- **Missing letters**: fewer letters in `submitted`/`confirmed` than the program's LOR-count field, 14 days before the earliest deadline, is a warning.
+
+---
+
+## 4. Screens
+
+1. **Dashboard**
+   - The next 30 days of events, colour-coded by urgency
+   - Overdue follow-ups
+   - Missing letters
+   - Programs whose application window opens this month
+   - Counts by stage, and by any tag field I pick (e.g. `tier`)
+   - Unverified items
+2. **Calendar** (FullCalendar)
+   - Month, week and agenda/list views
+   - Filters by country, degree level, stage, event kind and any select field; colours by kind or by a chosen select field (toggle)
+   - Application windows appear as an "opens" marker and a "closes" marker, with a toggle to show the full span
+   - Click an event to open the program; drag an event to change its date (asks for confirmation, written to the change log)
+   - Export: `.ics` file of the visible events, or a live `.ics` file kept updated in the data folder that Calendar.app can subscribe to
+3. **Programs table**
+   - Built-in columns plus any custom fields (column picker), sorting and filtering on custom fields (SQLite `json_extract`), inline edit
+   - Tag fields show as `key:value` chips
+   - Saved views that I name myself (e.g. "No GRE", "Scholarships", "Needs verification")
+4. **Program detail**, in tabs:
+   - Overview (built-ins and rankings)
+   - Requirements (custom fields grouped by `group`, each with source, verified and checked-on)
+   - Dates
+   - People (contacts and outreach timeline)
+   - Letters
+   - Checklist
+   - Notes
+   - History (change log)
+5. **Fields and templates**
+   - Create and edit field definitions (including `show_as_tag`).
+   - Create, edit, duplicate, import and export templates, with "Save as template" also available from any program.
+   - For each template: the programs using it, and "push changes to programs" with a diff.
+6. **Outreach**: all emails, filterable by reply status, with a quick "Log email" form.
+7. **Recommenders**: each recommender with every program they're writing for and its status.
+8. **Settings**: profile and test scores, time zone, notifications, MCP (status, write mode, config snippet, recent MCP activity with undo), import/export, backups.
+
+Desktop notifications (Electron `Notification`) fire at each event's `remind_days_before`. Option to launch at login so reminders still arrive.
+
+---
+
+## 5. MCP server (`apps/mcp`)
+
+A stdio MCP server that opens the same `tracker.db` through `packages/core`. Both processes use WAL mode. The desktop app picks up external changes by polling `PRAGMA data_version` every 2 s and refreshing the affected views.
+
+### Tools
+Each tool has a zod input schema, and each returns compact JSON plus a one-line summary.
+
+**Read**
+- `list_programs(filter?: {country?, degree_level?, stage?, tag?, text?, fields?: {key: value}}, fields?: string[])`
+- `get_program(id | name_query)`: built-ins, requirements, dates, contacts, letters, checklist
+- `search(text)`: across programs, contacts and notes
+- `upcoming_events(days = 30, kinds?)`: dates already converted to my time zone
+- `list_fields()`, `list_templates()`
+- `missing_items()`: unverified values, missing letters, overdue follow-ups, eligibility failures
+- `get_profile()`: my test scores and GPA, so an LLM can judge fit
+
+**Write** (gated by the MCP write-access setting; every call goes to `change_log` with `actor = mcp`)
+- `create_program({...built-ins, template?, field_values?, dates?})`
+- `update_program(id, patch)`
+- `set_field_value(program_id, field_key, value, source_url?, verified?, note?)`
+- `define_field({key, label, type, group, applies_to?, show_as_tag?})`
+- `apply_templates(program_id, template_ids[])`: returns the preview first; a second call with `confirm: true` applies it
+- `save_template_from_program(program_id, {name, include_values?, include_dates?})`
+- `add_date_event(program_id, {kind, date, time?, timezone, source_url?, is_estimated?})`
+- `update_date_event(id, patch)`
+- `add_contact(program_id, {...})`
+- `log_outreach(contact_id, {sent_at, subject, summary})`
+- `update_outreach(id, {reply_status, replied_at, next_step})`
+- `add_letter_request(...)`, `update_letter_request(id, {status})`
+- `set_checklist_status(item_id, status)`
+- `set_stage(program_id, stage)`
+
+There is no delete tool in v1. Deleting stays in the UI only.
+
+### Resources
+- `tracker://programs/{id}` (markdown summary of one program)
+- `tracker://calendar/upcoming` (next 30 days)
+- `tracker://schema` (field definitions and templates, so the LLM knows what it can set)
+
+### Prompts
+- `draft_professor_email(program_id, contact_id)`: pulls the contact's research fit and my profile
+- `compare_programs(ids[])`
+- `weekly_review`: what's due, what's stale, and what needs verifying
+- `extract_program_from_text(text)`: turns pasted page text into a `create_program` call, with source URLs and `verified = false`
+
+### Safety
+- Write modes: **off** (read-only), **ask** (default; writes wait in a "pending changes" list in the app until I approve them), and **on**.
+- Every MCP write is reversible from Settings → MCP activity.
+- Values an LLM writes default to `verified = false` unless the call passes a `source_url` and `verified: true`.
+- The server never touches files outside the DB and backups folder. It has no network access.
+
+### Client config (shown in Settings with a copy button)
+```json
+{
+  "mcpServers": {
+    "uni-tracker": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/apps/mcp/dist/index.js"],
+      "env": { "TRACKER_DB": "/Users/<me>/Library/Application Support/Uni Tracker/tracker.db" }
+    }
+  }
+}
+```
+This works for Claude Desktop (`claude_desktop_config.json`), and for Claude Code via `claude mcp add` or `.mcp.json`. It needs Node 24 on the machine. After packaging, the server can also run through the app's own binary (`ELECTRON_RUN_AS_NODE=1 "/Applications/Uni Tracker.app/Contents/MacOS/Uni Tracker" mcp.js`) for machines without Node.
+
+---
+
+## 6. Import and export
+
+- **Import `Application_Tracker_2027.xlsx`** (sheet "Applications"), with a dry-run preview and a column mapping screen. The mapping is saved, so other spreadsheets can be imported too. Current columns:
+  `Tier, Country, Degree, University & department, QS 2027, Professor / supervisor (hyperlink), Topic fit, Lab (hyperlink), Funding route, GRE, No. of LORs, Summer 2027 deadline, Fall 2027 deadline, Deadline note, Status`
+  - "University & department": split on " — ".
+  - QS 2027 → a `ranking` row (QS, 2027), with `rank_min` parsed and `=` stripped.
+  - Professor and Lab hyperlinks → `contact.profile_url` and `contact.lab_url`.
+  - Funding route: the leading keyword maps to `funding_model`; the full text goes to `funding_notes`.
+  - GRE → custom field `gre` (policy). "verified" → `verified = true`; "confirm" or "Not confirmed" → unverified.
+  - No. of LORs → custom field `lor_count` (count), with the same verified logic.
+  - Fall deadline → `date_event` `final_deadline`, with the time zone guessed from the university's state or country and `timezone_assumed = true`. Summer text and the deadline note → the event `note`.
+  - Tier → custom `select` field `tier` with `show_as_tag = true` (created on import if missing), one option per distinct spreadsheet value.
+- **Export**: `.xlsx`/CSV of any saved view (custom fields become columns); `.ics` of the calendar; a full JSON dump.
+- **Backups**: automatic on launch (keep 20), on demand, and restore from a backup in Settings.
+
+---
+
+## 7. Security and Electron hygiene
+
+- Renderer is sandboxed with `contextIsolation`. Only a typed `window.api` is exposed via `contextBridge`, and each IPC channel validates its input with zod in the main process.
+- No remote content is loaded in the app window. External links open in the default browser (`shell.openExternal`, only for http/https URLs).
+- No telemetry. The only network use is opening links in the browser.
+
+---
+
+## 8. Phases
+
+Each phase is one or two Claude Code sessions. At the end of each phase: run the tests, run the app, commit. Starting with phase 5, each later phase also adds the MCP tools for its own entities.
+
+**Phase 0 — Scaffold**
+- npm workspaces; electron-vite app with a hello window.
+- `packages/core` with Drizzle schema and migrations for all of section 3. DB in `userData`, WAL on, backup on launch.
+- Typed IPC bridge; Vitest, ESLint/Prettier; `CLAUDE.md` (section 10).
+- *Done when:* the app opens, the migrations create `tracker.db`, and `npm test` and `npm run lint` pass.
+
+**Phase 1 — Programs and custom fields**
+- Program CRUD and rankings (rank text parsing: "=228" → 228, "701–710" → 701).
+- Field definitions and field values, with zod validation per type; `show_as_tag` chips.
+- Templates: "Save as template", build from scratch, stacking several on one program with a conflict preview, version links and push-to-programs with a diff, JSON import/export. Seed only "Basic application".
+- Programs table with dynamic custom-field columns, tag chips and saved views; program detail with the Overview and Requirements tabs.
+- *Done when:*
+  - I set up one program's requirements by hand, save them as "US programs", apply that plus a separate "PhD" template to a second program, and the preview shows any conflicts.
+  - Editing "US programs" offers to update both programs.
+  - A one-off field on a third program (e.g. a bachelor's or a scholarship) works, and the table filters on a custom field.
+  - A `tier` select field with `show_as_tag` shows `tier:high` in the table.
+
+**Phase 2 — Import and export**
+- Mapping screen, dry run, and importing my real xlsx (copy it to `fixtures/` for tests); xlsx/CSV export; JSON dump; backup and restore.
+- *Done when:* all 20 rows import with working links, GRE/LOR fields carry the right verified flags, and the spreadsheet's Tier values land in the `tier` tag field.
+
+**Phase 3 — Dates, calendar and notifications**
+- `date_event` CRUD and the Dates tab.
+- Calendar screen (month/week/list, filters, colour toggle, window spans, drag to reschedule with confirmation).
+- Dashboard; desktop notifications; `.ics` export and the live `.ics` file.
+- *Done when:* unit tests pass for time zone conversion (e.g. Dec 1 23:59 America/Denver = Dec 2 12:59 Asia/Dhaka) and for DST; "Applications open" markers show in the calendar; a reminder fires (tested with a fake clock).
+
+**Phase 4 — Outreach, letters and checklist**
+- Contacts, outreach log with auto follow-up events, recommenders, letter requests with reminders.
+- Checklist generated from `document` fields; eligibility check against `my_profile`.
+- *Done when:* the missing-letters warning and an overdue follow-up both show on the dashboard and in the calendar, and an IELTS requirement of "no band below 7.0" is flagged against my 6.0 writing band.
+
+**Phase 5 — MCP server**
+- `apps/mcp` with the read tools first, then the write tools behind the write modes.
+- Resources and prompts; change log with undo; pending-changes approval screen.
+- The app refreshes when MCP writes; Settings → MCP shows the config snippet.
+- *Done when:*
+  - The MCP Inspector (`npx @modelcontextprotocol/inspector`) lists all tools and they pass their tests.
+  - In Claude Desktop, "what's due in the next 14 days?" answers from my data.
+  - "add Prof. X at Y as a contact and log that I emailed him today" lands in the app, and I can undo it.
+
+**Phase 6 — Packaging and polish**
+- `electron-builder` `.dmg`; optional `ELECTRON_RUN_AS_NODE` MCP config; launch at login.
+- Dark mode, keyboard shortcuts (⌘K command palette: search programs, add event), empty states.
+- *Done when:* the installed app works after a reboot with reminders on, and the MCP still works against the installed app's database.
+
+---
+
+## 9. Testing focus
+
+**`packages/core` (Vitest), where bugs would quietly cost me a deadline:**
+- time zone conversion and DST
+- next-deadline selection
+- auto-generated follow-up and letter reminder events
+- zod validation for each custom field type, and tag rendering
+- the eligibility check
+- ranking text parsing
+- the xlsx parser, against the fixture copy of my file
+
+**MCP:** call each tool against a temporary DB; check the write modes and that every write produces a `change_log` row and can be undone.
+
+**End-to-end (Playwright for Electron):**
+1. import → table
+2. create a program from a template → add a deadline → see it in the calendar
+3. log an email → see it as an overdue follow-up
+
+---
+
+## 10. `CLAUDE.md`
+
+Created in phase 0; see the repo root.
+
+---
+
+## 11. How to run it with Claude Code
+
+1. In this folder, add `fixtures/Application_Tracker_2027.xlsx` (a copy of the sheet) before phase 2.
+2. Each session: "Read PLAN.md and CLAUDE.md. Phases 0–N are done. Do Phase N+1."
+3. Once phase 5 is done, add the MCP server to Claude Code itself (`claude mcp add …`). Later sessions can then test against real data.
+
+---
+
+## 12. Decisions
+
+- [x] MCP default write mode: **ask**.
+- [x] Ranking systems / tier rules: **no tiers**. Tiers are a user-defined select field shown as a tag; rankings stay as informational rows.
+- [x] SQLite driver: **`node:sqlite`**, no native modules.
+- [ ] Notifications: desktop only, or also export a daily digest (markdown/email) later?
+- [ ] Track spending (application fees, tests, courier, visa) as its own feature?
+- [ ] Should the app itself call an LLM (e.g. "extract requirements from this page")? Or leave all LLM work to external clients through MCP? (This plan assumes the second.)

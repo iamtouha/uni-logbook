@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --color-accent: #2f5bd3;
+  --color-ink: #1d1d1f;
+  --color-ink-2: #3a3a3c;
+  --color-ink-3: #6e6e73;
+  --color-hairline: #e5e5ea;
+  --color-sidebar: #ededf0;
+  --color-toolbar: #f7f7f8;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--color-ink);
+  background: #fff;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+/* Window chrome: the hidden-inset title bar is dragged by these regions. */
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag,
+button,
+a,
+input,
+select {
+  -webkit-app-region: no-drag;
+}
+
+.selectable {
+  user-select: text;
+  cursor: text;
+}
