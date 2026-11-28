@@ -1,4 +1,4 @@
-import { readFile, stat, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import {
   BrowserWindow,
@@ -25,6 +25,8 @@ import {
   type RestoreSummary,
   type UpdateStatus,
 } from '../shared/ipc.ts'
+import { openFile, quickLook, revealFile, safeName, thumbnail } from './files.ts'
+import { cvPdf } from './pdf.ts'
 
 /** The open database. Restore swaps `tracker` for a new connection. */
 export type DbHolder = { tracker: Tracker }
@@ -60,6 +62,8 @@ export type IpcContext = {
   takeNavigation: () => Navigation
   /** How MCP clients reach this database (the MCP screen's snippets). */
   mcpConfig: () => McpConfigInfo
+  /** Renders queued CV PDF exports (resolves when the current pass is done). */
+  runExports: () => Promise<void>
 }
 
 type Handlers = {
@@ -141,6 +145,19 @@ export function registerIpc(ctx: IpcContext): void {
       if (err instanceof core.RestoreError) ctx.db.tracker = err.tracker
       throw err
     }
+  }
+
+  /** Stores files one by one, all in one undo batch. */
+  async function addPaths(
+    paths: string[],
+    target: { programId?: string | null; checklistItemId?: string | null; kind?: string | null },
+  ) {
+    const c = ui()
+    return core.write(c, async () => {
+      const out = []
+      for (const path of paths) out.push(await core.addFileFromPath(c, { path, ...target }))
+      return out
+    })
   }
 
   const handlers: Handlers = {
@@ -362,12 +379,96 @@ export function registerIpc(ctx: IpcContext): void {
     'spending:summary': (input) => core.spendingSummary(ui(), input ?? {}),
     'spending:getSettings': () => core.getSpendingSettings(ui()),
     'spending:setSettings': (input) => core.updateSpendingSettings(ui(), input),
+    'spending:fetchRates': (input) => core.fetchExchangeRates(input),
 
     'digest:get': (input) => core.digest(ui(), input ?? {}),
 
     'checklist:create': (input) => core.createChecklistItem(ui(), input),
     'checklist:update': (input) => core.updateChecklistItem(ui(), input),
     'checklist:delete': ({ id }) => core.deleteChecklistItem(ui(), id),
+
+    'cv:list': () => core.listCvs(ui()),
+    'cv:get': ({ id }) => core.getCv(ui(), id),
+    'cv:resolve': ({ id }) => core.resolveCvById(ui(), id),
+    'cv:create': (input) => core.createCv(ui(), input),
+    'cv:update': (input) => core.updateCv(ui(), input),
+    'cv:delete': ({ id }) => core.deleteCv(ui(), id),
+    'cv:duplicate': (input) => core.duplicateCv(ui(), input),
+    'cv:createVariant': (input) => core.createCvVariant(ui(), input),
+    'cv:tailor': (input) => core.tailorCv(ui(), input),
+    'cv:sectionCreate': (input) => core.createCvSection(ui(), input),
+    'cv:sectionUpdate': (input) => core.updateCvSection(ui(), input),
+    'cv:sectionDelete': ({ id }) => core.deleteCvSection(ui(), id),
+    'cv:sectionReorder': (input) => core.reorderCvSections(ui(), input),
+    'cv:entryCreate': (input) => core.createCvEntry(ui(), input),
+    'cv:entryUpdate': (input) => core.updateCvEntry(ui(), input),
+    'cv:entryDelete': ({ id }) => core.deleteCvEntry(ui(), id),
+    'cv:entryReorder': (input) => core.reorderCvEntries(ui(), input),
+    'cv:exportPdf': async ({ id }, sender) => {
+      const { bytes, name } = await cvPdf(ui(), id)
+      const path = await saveDialog(sender, {
+        title: 'Export CV as PDF',
+        defaultPath: `${safeName(name)}.pdf`,
+        filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      })
+      if (!path) return { saved: false }
+      await writeFile(path, bytes)
+      return { saved: true, path }
+    },
+    'cv:exportAndAttach': async (input) => {
+      const c = ui()
+      const job = await core.requestCvExport(c, input)
+      // A pass already running may have started before this job was queued.
+      for (let i = 0; i < 3; i++) {
+        await ctx.runExports()
+        const done = await core.getExportJob(c, job.id)
+        if (done.status === 'failed') throw new core.CoreError(done.error ?? 'Export failed')
+        if (done.status === 'done' && done.fileId) return core.getFile(c, done.fileId)
+      }
+      throw new core.CoreError('The export is still running; it will appear in Files')
+    },
+
+    'files:list': (filter) => core.listFiles(ui(), filter ?? {}),
+    'files:kinds': () => core.fileKinds(ui()),
+    'files:forProgram': ({ programId }) => core.programFiles(ui(), programId),
+    'files:add': async (target, sender) => {
+      const win = BrowserWindow.fromWebContents(sender)
+      const options: Electron.OpenDialogOptions = {
+        title: 'Add Files',
+        properties: ['openFile', 'multiSelections'],
+      }
+      const r = win
+        ? await dialog.showOpenDialog(win, options)
+        : await dialog.showOpenDialog(options)
+      if (r.canceled) return []
+      return addPaths(r.filePaths, target)
+    },
+    'files:addPaths': ({ paths, ...target }) => addPaths(paths, target),
+    'files:update': (input) => core.updateFile(ui(), input),
+    'files:delete': ({ id }) => core.deleteFile(ui(), id),
+    'files:deleteMany': ({ ids }) => core.deleteFiles(ui(), ids),
+    'files:link': (input) => core.linkFile(ui(), input),
+    'files:unlink': (input) => core.unlinkFile(ui(), input),
+    'files:open': ({ id }) => openFile(ui(), id),
+    'files:quickLook': ({ id }, sender) => quickLook(ui(), id, sender),
+    'files:reveal': ({ id }) => revealFile(ui(), id),
+    'files:saveCopy': async ({ id }, sender) => {
+      const c = ui()
+      const f = await core.getFile(c, id)
+      const src = await core.filePath(c, id)
+      const path = await saveDialog(sender, { title: 'Save a Copy', defaultPath: safeName(f.name) })
+      if (!path) return { saved: false }
+      await copyFile(src, path)
+      return { saved: true, path }
+    },
+    'files:thumbnail': ({ id, size }) => thumbnail(ui(), id, size),
+    'files:cleanUp': () => core.cleanUpUnusedFiles(ui()),
+
+    'trash:list': () => core.listTrash(ui()),
+    'trash:restore': (input) => core.restoreItem(ui(), input),
+    'trash:purge': (input) => core.purgeDeleted(ui(), { only: input }),
+    'trash:empty': () => core.emptyTrash(ui()),
+    'trash:setDays': ({ days }) => core.setTrashDays(ui(), days),
 
     'profile:get': () => core.getProfile(ui()),
     'profile:update': (input) => core.updateProfile(ui(), input),

@@ -7,7 +7,15 @@ import { todayIn } from '../dates.ts'
 import { DATE_EVENT_KINDS, DEGREE_LEVELS, STAGES, type FieldType } from '../enums.ts'
 import { contact, outreach, program } from '../db/schema.ts'
 import type { EventView, FieldDefinition, ProgramListItem } from '../shared/model.ts'
-import { DigestInput, ExpenseFilter, FieldKey, Id, type FieldFilter } from '../shared/schemas.ts'
+import {
+  ConvertInput,
+  DigestInput,
+  ExpenseFilter,
+  FieldKey,
+  Id,
+  type FieldFilter,
+} from '../shared/schemas.ts'
+import { convertAmount, missingRate } from '../shared/spending.ts'
 import { digestMarkdown } from '../shared/digest.ts'
 import { digest } from '../services/digest.ts'
 import { getSpendingSettings, listExpenses, spendingSummary } from '../services/spending.ts'
@@ -21,6 +29,7 @@ import { getProgram, listPrograms } from '../services/programs.ts'
 import { homeTimezone } from '../services/settings.ts'
 import { listTemplates, getTemplate } from '../services/templates.ts'
 import { getPendingChange, getWriteMode } from './gate.ts'
+import { CV_READ_OPS } from './cvOps.ts'
 
 export type ReadOp<S extends z.ZodType = z.ZodType> = {
   description: string
@@ -354,6 +363,7 @@ async function search(ctx: Ctx, text: string) {
 }
 
 export const READ_OPS = {
+  ...CV_READ_OPS,
   list_programs: op({
     description:
       'List programs, optionally filtered by country, degree level, stage, tag chip (e.g. "tier:high"), text, or custom field values. Each row has the next deadline.',
@@ -520,6 +530,21 @@ export const READ_OPS = {
         categories: settings.categories,
         rates: settings.rates,
       }
+    },
+  }),
+
+  convert_currency: op({
+    description:
+      'Convert an amount between two currencies with my saved exchange rates (two foreign currencies go through my home currency). `to` defaults to my home currency. Fails, naming the currency, when a rate is missing.',
+    input: ConvertInput,
+    run: async (ctx, i) => {
+      const s = await getSpendingSettings(ctx)
+      const to = i.to ?? s.homeCurrency
+      if (!to) throw new CoreError('No home currency set; pass `to` or set one in Spending')
+      const c = convertAmount(i.amount, i.from, to, s)
+      if (c) return c
+      if (!s.homeCurrency) throw new CoreError('No home currency set, so there are no rates')
+      throw new CoreError(`No exchange rate for ${missingRate(i.from, to, s)} yet`)
     },
   }),
 

@@ -15,12 +15,15 @@ import { AddDateSheet } from './program/Dates.tsx'
 import { cx } from './ui/controls.tsx'
 import {
   IconCalendar,
+  IconCv,
+  IconFolder,
   IconDatabase,
   IconGauge,
   IconLayers,
   IconMail,
   IconPeople,
   IconSun,
+  IconTrash,
   IconWallet,
   IconPlug,
   IconPlus,
@@ -51,6 +54,9 @@ const SCREENS: { label: string; route: Route; icon: ReactNode }[] = [
   { label: 'Recommenders', route: { name: 'recommenders' }, icon: <IconPeople /> },
   { label: 'Spending', route: { name: 'spending' }, icon: <IconWallet /> },
   { label: 'Fields & Templates', route: { name: 'library' }, icon: <IconLayers /> },
+  { label: 'CV', route: { name: 'cv' }, icon: <IconCv /> },
+  { label: 'Files', route: { name: 'files' }, icon: <IconFolder /> },
+  { label: 'Recently Deleted', route: { name: 'trash' }, icon: <IconTrash /> },
   { label: 'MCP', route: { name: 'mcp' }, icon: <IconPlug /> },
   { label: 'Database', route: { name: 'database' }, icon: <IconDatabase /> },
 ]

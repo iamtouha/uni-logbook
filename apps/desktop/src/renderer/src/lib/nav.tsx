@@ -8,6 +8,8 @@ export type ProgramTab =
   | 'letters'
   | 'checklist'
   | 'spending'
+  | 'cv'
+  | 'files'
   | 'history'
 export type LibraryTab = 'templates' | 'fields'
 
@@ -22,6 +24,9 @@ export type Route =
   | { name: 'spending'; add?: boolean }
   | { name: 'program'; id: string; tab?: ProgramTab }
   | { name: 'library'; tab?: LibraryTab; templateId?: string }
+  | { name: 'cv'; id?: string }
+  | { name: 'files' }
+  | { name: 'trash' }
   | { name: 'mcp' }
   | { name: 'database' }
 

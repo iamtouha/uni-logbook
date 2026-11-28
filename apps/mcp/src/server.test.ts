@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import {
   READ_OPS,
   WRITE_OPS,
+  createCv,
   openTracker,
   schema,
   setWriteMode,
@@ -55,10 +56,19 @@ it('lists every tool with an object schema, and every read tool answers', async 
     get_program: { nameQuery: 'uni a physics' },
     search: { text: 'physics' },
     get_change_status: { id: crypto.randomUUID() },
+    convert_currency: { amount: 5, from: 'USD', to: 'USD' },
+    get_cv: { cvId: (await createCv(ui, { name: 'Academic CV', starter: true })).id },
+    get_file: { id: crypto.randomUUID() },
+    get_export_status: { exportId: crypto.randomUUID() },
+  }
+  const missing: Record<string, RegExp> = {
+    get_change_status: /No such MCP change/,
+    get_file: /File not found/,
+    get_export_status: /Export not found/,
   }
   for (const name of Object.keys(READ_OPS)) {
     const r = await client.callTool({ name, arguments: args[name] ?? {} })
-    if (name === 'get_change_status') expect(textOf(r)).toMatch(/No such MCP change/)
+    if (missing[name]) expect(textOf(r)).toMatch(missing[name])
     else expect(r.isError, `${name}: ${textOf(r)}`).toBeFalsy()
   }
 })

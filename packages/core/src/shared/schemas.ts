@@ -3,12 +3,15 @@
 import { z } from 'zod'
 import {
   CHECKLIST_STATUSES,
+  CV_LAYOUTS,
+  CV_SECTION_KINDS,
   DATE_EVENT_KINDS,
   DEGREE_LEVELS,
   EXPENSE_STATUSES,
   FIELD_TYPES,
   FUNDING_MODELS,
   LETTER_STATUSES,
+  PAPER_SIZES,
   POLICY_VALUES,
   PROGRAM_TYPES,
   REPLY_STATUSES,
@@ -598,11 +601,13 @@ export const ExpenseFilter = z.strictObject({
 export type ExpenseFilter = z.input<typeof ExpenseFilter>
 export const MarkExpensePaid = z.strictObject({ id: Id, paidOn: IsoDate.optional() })
 
-/** `rate` home-currency units for one unit of `currency`, as typed in by me. */
+/** `rate` home-currency units for one unit of `currency`, typed in by me or fetched on request. */
 export const ExchangeRate = z.strictObject({
   currency: Currency,
   rate: z.number().positive(),
   asOf: IsoDate,
+  /** Where the rate came from; missing on rates saved before rates could be fetched (typed). */
+  source: z.enum(['manual', 'online']).optional(),
 })
 export type ExchangeRate = z.infer<typeof ExchangeRate>
 export const SpendingSettings = z.strictObject({
@@ -621,6 +626,214 @@ export const SpendingSettingsUpdate = z
   .partial()
 export type SpendingSettingsUpdate = z.input<typeof SpendingSettingsUpdate>
 export const SpendingSummaryInput = z.strictObject({ programId: Id.optional() })
+/** Currencies to fetch rates for, against my home currency. */
+export const FetchRatesInput = z.strictObject({
+  homeCurrency: Currency,
+  currencies: z.array(Currency).min(1, 'Add a currency first').max(200),
+})
+export type FetchRatesInput = z.input<typeof FetchRatesInput>
+export const ConvertInput = z.strictObject({
+  amount: Amount,
+  from: Currency,
+  /** Defaults to the home currency. */
+  to: Currency.optional(),
+})
+
+// ── CV ─────────────────────────────────────────────────────────────────────
+
+const Markdown = (max = 20_000) => z.string().max(max)
+
+export const CvLink = z.strictObject({
+  label: optText(60),
+  url: HttpUrl,
+})
+export const CvHeader = z.strictObject({
+  fullName: optText(120),
+  headline: optText(200),
+  email: optText(200),
+  phone: optText(60),
+  location: optText(200),
+  links: z.array(CvLink).max(10).optional(),
+})
+export type CvHeader = z.infer<typeof CvHeader>
+
+/**
+ * Where a variant overrides its master's text: `summary`,
+ * `section:<id>.title`, `section:<id>.body`, `entry:<id>.title`,
+ * `entry:<id>.description`.
+ */
+export const CvTextPath = z
+  .string()
+  .regex(
+    /^(summary|(section:[0-9a-f-]{36}\.(title|body))|(entry:[0-9a-f-]{36}\.(title|description)))$/,
+    'Use summary, section:<id>.title|body or entry:<id>.title|description',
+  )
+
+/** A variant's text for one path, with a hash of the master text it replaced. */
+export const CvOverride = z.strictObject({
+  value: Markdown(),
+  /** Hash of the master's text when the override was made; differs → master changed since. */
+  baseHash: z.string().max(40),
+})
+
+export const CvOverlay = z.strictObject({
+  /** Section ids in the variant's order; sections not listed follow in master order. */
+  sectionOrder: z.array(Id).max(100).optional(),
+  hidden: z
+    .strictObject({
+      sections: z.array(Id).max(100),
+      entries: z.array(Id).max(1000),
+    })
+    .default({ sections: [], entries: [] }),
+  /** Entry ids by section id, in the variant's order. */
+  entryOrder: z.record(Id, z.array(Id).max(500)).optional(),
+  text: z.record(CvTextPath, CvOverride).default({}),
+})
+export type CvOverlay = z.infer<typeof CvOverlay>
+
+const cvFields = {
+  name: text(120).min(1, 'Name the CV'),
+  layout: z.enum(CV_LAYOUTS),
+  paper: z.enum(PAPER_SIZES),
+  header: CvHeader,
+  summary: Markdown(5000).nullish(),
+}
+export const CvCreate = z.strictObject({
+  ...cvFields,
+  layout: cvFields.layout.optional(),
+  paper: cvFields.paper.optional(),
+  header: cvFields.header.optional(),
+  /** Start with neutral Education, Experience and Skills sections. */
+  starter: z.boolean().optional(),
+})
+export type CvCreate = z.input<typeof CvCreate>
+export const CvUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject(cvFields).partial(),
+})
+export type CvUpdate = z.input<typeof CvUpdate>
+export const CvVariantCreate = z.strictObject({
+  baseId: Id,
+  programId: Id,
+  name: text(120).min(1).optional(),
+})
+export const CvDuplicate = z.strictObject({ id: Id, name: text(120).min(1).optional() })
+
+const cvSectionFields = {
+  title: text(120).min(1, 'Name the section'),
+  kind: z.enum(CV_SECTION_KINDS),
+  body: Markdown().nullish(),
+}
+export const CvSectionCreate = z.strictObject({
+  cvId: Id,
+  ...cvSectionFields,
+  kind: cvSectionFields.kind.optional(),
+})
+export type CvSectionCreate = z.input<typeof CvSectionCreate>
+export const CvSectionUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject(cvSectionFields).partial(),
+})
+export const ReorderCvSections = z.strictObject({ cvId: Id, ids: z.array(Id).max(100) })
+
+const cvEntryFields = {
+  title: text(300).min(1, 'Give the entry a title'),
+  org: optText(300),
+  location: optText(200),
+  start: optText(40),
+  end: optText(40),
+  url: HttpUrl.nullish(),
+  description: Markdown().nullish(),
+  tags: z.array(text(40).min(1)).max(30),
+}
+export const CvEntryCreate = z.strictObject({
+  sectionId: Id,
+  ...cvEntryFields,
+  tags: cvEntryFields.tags.optional(),
+})
+export type CvEntryCreate = z.input<typeof CvEntryCreate>
+export const CvEntryUpdate = z.strictObject({
+  id: Id,
+  patch: z.strictObject(cvEntryFields).partial(),
+})
+export type CvEntryUpdate = z.input<typeof CvEntryUpdate>
+export const ReorderCvEntries = z.strictObject({ sectionId: Id, ids: z.array(Id).max(500) })
+
+/** Changes to a variant's overlay; everything optional, applied in this order. */
+export const TailorCv = z.strictObject({
+  id: Id,
+  /** Drop every choice and override first. */
+  reset: z.boolean().optional(),
+  hide: z
+    .strictObject({
+      sections: z.array(Id).max(100).optional(),
+      entries: z.array(Id).max(500).optional(),
+    })
+    .optional(),
+  show: z
+    .strictObject({
+      sections: z.array(Id).max(100).optional(),
+      entries: z.array(Id).max(500).optional(),
+    })
+    .optional(),
+  sectionOrder: z.array(Id).max(100).optional(),
+  entryOrder: z.strictObject({ sectionId: Id, ids: z.array(Id).max(500) }).optional(),
+  setText: z
+    .array(z.strictObject({ path: CvTextPath, value: Markdown() }))
+    .max(100)
+    .optional(),
+  clearText: z.array(CvTextPath).max(100).optional(),
+})
+export type TailorCv = z.input<typeof TailorCv>
+
+export const CvExportRequest = z.strictObject({
+  cvId: Id,
+  /** Attach the PDF to this program (defaults to a variant's own program). */
+  programId: Id.nullish(),
+  checklistItemId: Id.nullish(),
+})
+export type CvExportRequest = z.input<typeof CvExportRequest>
+
+// ── Files ──────────────────────────────────────────────────────────────────
+
+const fileFields = {
+  name: text(255).min(1, 'Name the file'),
+  kind: optText(60),
+  note: optText(2000),
+}
+export const FileUpdate = z.strictObject({ id: Id, patch: z.strictObject(fileFields).partial() })
+export type FileUpdate = z.input<typeof FileUpdate>
+export const FileLinkInput = z.strictObject({
+  fileId: Id,
+  programId: Id,
+  checklistItemId: Id.nullish(),
+})
+export type FileLinkInput = z.input<typeof FileLinkInput>
+export const FileFilter = z.strictObject({
+  programId: Id.optional(),
+  kind: text(60).optional(),
+  q: text(200).optional(),
+  /** Only files linked to no program. */
+  unlinked: z.boolean().optional(),
+})
+export type FileFilter = z.input<typeof FileFilter>
+/** Add a file from a local path (desktop drag-drop and dialogs; MCP add_file). */
+export const AddFilePath = z.strictObject({
+  path: z.string().min(1).max(4096),
+  name: text(255).min(1).optional(),
+  kind: optText(60),
+  note: optText(2000),
+  programId: Id.nullish(),
+  checklistItemId: Id.nullish(),
+})
+export type AddFilePath = z.input<typeof AddFilePath>
+
+// ── Recently Deleted ───────────────────────────────────────────────────────
+
+export const TrashRef = z.strictObject({ entity: z.string().regex(/^[a-z_]{1,40}$/), id: Id })
+export type TrashRef = z.infer<typeof TrashRef>
+export const TRASH_DAYS_SETTING = 'trash_days'
+export const TrashDays = z.int().min(1).max(365)
 
 // ── Profile ────────────────────────────────────────────────────────────────
 

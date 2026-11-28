@@ -3,10 +3,16 @@ import type {
   changeLog,
   checklistItem,
   contact,
+  cv,
+  cvEntry,
+  cvExportJob,
+  cvSection,
   dateEvent,
   expense,
   fieldDefinition,
   fieldValue,
+  file,
+  fileLink,
   letterRequest,
   myProfile,
   outreach,
@@ -39,6 +45,13 @@ export type Recommender = typeof recommender.$inferSelect
 export type LetterRequest = typeof letterRequest.$inferSelect
 export type Profile = typeof myProfile.$inferSelect
 export type Expense = typeof expense.$inferSelect
+export type Cv = typeof cv.$inferSelect
+export type CvSection = typeof cvSection.$inferSelect
+export type CvEntry = typeof cvEntry.$inferSelect
+/** A row of the `file` table (named so it does not clash with the DOM File). */
+export type StoredFile = typeof file.$inferSelect
+export type FileLink = typeof fileLink.$inferSelect
+export type CvExportJob = typeof cvExportJob.$inferSelect
 
 /** One row of the Programs table. */
 export type ProgramListItem = Program & {
@@ -313,6 +326,27 @@ export type SpendingSummary = SpendingTotals & {
   overdue: number
 }
 
+/** Rates fetched on request; nothing is saved until the settings are. */
+export type FetchedRates = {
+  /** The rates' own date (the source updates daily). */
+  asOf: string
+  /** Home units per one unit of each currency, with source 'online'. */
+  rates: { currency: string; rate: number; asOf: string; source: 'online' }[]
+  /** Requested currencies the source does not cover. */
+  missing: string[]
+}
+
+export type Conversion = {
+  amount: number
+  from: string
+  to: string
+  result: number
+  /** `to` units per one `from`. */
+  rate: number
+  /** Date of the older rate used; null when no rate was needed. */
+  asOf: string | null
+}
+
 // ── Daily digest ───────────────────────────────────────────────────────────
 
 export type Digest = {
@@ -333,4 +367,70 @@ export type Digest = {
   pendingChanges: number
   /** Nothing above needs attention (unverified dates alone do not count). */
   isEmpty: boolean
+}
+
+// ── CV and files ───────────────────────────────────────────────────────────
+
+/** A master CV with everything it owns, or a variant with its master's content. */
+export type CvDetail = {
+  cv: Cv
+  /** The CV whose sections are shown: itself for a master, its base for a variant. */
+  master: Cv
+  sections: CvSection[]
+  entries: CvEntry[]
+  program: ProgramRef | null
+  /** Variants of this master (empty for a variant). */
+  variants: (Pick<Cv, 'id' | 'name' | 'programId' | 'updatedAt'> & { program: ProgramRef | null })[]
+}
+
+export type CvListItem = Cv & { program: ProgramRef | null; variants: number }
+
+export type FileLinkView = FileLink & {
+  program: ProgramRef
+  checklistItem: Pick<ChecklistItem, 'id' | 'title' | 'status'> | null
+}
+
+export type FileView = StoredFile & {
+  links: FileLinkView[]
+  /** The stored bytes are on disk (false after e.g. restoring an older database). */
+  present: boolean
+  /** A cv_export file whose CV changed after the export. */
+  outdated: boolean
+}
+
+/** A program's files: one row per document checklist item, then the other files. */
+export type ProgramFiles = {
+  required: {
+    item: ChecklistItem
+    files: FileView[]
+    missing: boolean
+  }[]
+  other: FileView[]
+  /** The program's CV variant, if it has one. */
+  cv: Pick<Cv, 'id' | 'name' | 'updatedAt'> | null
+}
+
+// ── Recently Deleted ───────────────────────────────────────────────────────
+
+export type TrashItem = {
+  entity: string
+  id: string
+  /** e.g. Program, CV entry, File. */
+  type: string
+  name: string
+  /** Short context, e.g. the program a date belongs to. */
+  detail: string | null
+  deletedAt: string
+  /** From change_log: who deleted it. */
+  deletedBy: { actor: string; clientName: string | null } | null
+  /** Whole days left before the startup cleanup removes it (0 = next launch). */
+  daysLeft: number
+}
+
+export type TrashList = { days: number; items: TrashItem[] }
+
+export type PurgeResult = {
+  /** Rows removed, by table. */
+  removed: Record<string, number>
+  total: number
 }
