@@ -45,8 +45,6 @@ import { getSetting, homeTimezone, putSetting } from './settings.ts'
 
 type Items = RequirementTemplate['items']
 
-// ── Reading ────────────────────────────────────────────────────────────────
-
 export async function requireTemplate(ctx: Ctx, id: string): Promise<RequirementTemplate> {
   const [row] = await db(ctx)
     .select()
@@ -126,8 +124,6 @@ async function defsByKey(ctx: Ctx, keys: string[]): Promise<Map<string, FieldDef
   return new Map(rows.map((r) => [r.key, r]))
 }
 
-// ── Validation ─────────────────────────────────────────────────────────────
-
 /** Every field must exist and be global; default values must fit the field type. */
 async function validateItems(ctx: Ctx, raw: unknown): Promise<Items> {
   const items = TemplateItems.parse(raw)
@@ -164,8 +160,6 @@ async function validateItems(ctx: Ctx, raw: unknown): Promise<Items> {
     })),
   }
 }
-
-// ── Writing templates ──────────────────────────────────────────────────────
 
 async function insertTemplate(
   ctx: Ctx,
@@ -327,8 +321,6 @@ async function linkProgram(ctx: Ctx, programId: string, t: RequirementTemplate):
   }
 }
 
-// ── Applying ───────────────────────────────────────────────────────────────
-
 async function programState(ctx: Ctx, programId: string): Promise<ProgramState> {
   const [values, checklist, dates] = await Promise.all([
     db(ctx)
@@ -475,8 +467,6 @@ export async function applyTemplates(
   })
 }
 
-// ── Pushing template changes to linked programs ────────────────────────────
-
 /** Linked programs still on an older version, each with what the push would do. */
 export async function previewPushTemplate(ctx: Ctx, templateId: string): Promise<PushPreview> {
   const t = await requireTemplate(ctx, templateId)
@@ -509,8 +499,6 @@ export async function pushTemplate(ctx: Ctx, raw: unknown): Promise<{ writes: nu
     return { writes }
   })
 }
-
-// ── Import / export ────────────────────────────────────────────────────────
 
 export async function exportTemplate(ctx: Ctx, id: string): Promise<TemplateFile> {
   const t = await requireTemplate(ctx, id)
@@ -595,8 +583,6 @@ export async function importTemplate(ctx: Ctx, raw: unknown): Promise<ImportResu
   }
   return write(ctx, () => importInner(ctx, r.data, true))
 }
-
-// ── Starter seed ───────────────────────────────────────────────────────────
 
 const STARTER: TemplateFile = {
   format: TEMPLATE_FILE_FORMAT,

@@ -35,8 +35,6 @@ export async function followUpDays(ctx: Ctx): Promise<number> {
   return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : DEFAULT_FOLLOW_UP_DAYS
 }
 
-// ── Contacts ───────────────────────────────────────────────────────────────
-
 async function requireContact(ctx: Ctx, id: string): Promise<Contact> {
   const [row] = await db(ctx)
     .select()
@@ -151,8 +149,6 @@ export async function unlinkContact(ctx: Ctx, raw: unknown): Promise<void> {
   })
 }
 
-// ── Follow-up events ───────────────────────────────────────────────────────
-
 function followUpLabel(name: string): string {
   return `Follow up with ${name}`.slice(0, 100)
 }
@@ -220,8 +216,6 @@ async function syncFollowUp(ctx: Ctx, o: Outreach, contactName?: string): Promis
     .returning()
   await logChange(ctx, 'date_event', row!.id, 'create', null, row)
 }
-
-// ── Outreach ───────────────────────────────────────────────────────────────
 
 async function requireOutreach(ctx: Ctx, id: string): Promise<Outreach> {
   const [row] = await db(ctx)
@@ -309,8 +303,6 @@ async function deleteOutreachInner(ctx: Ctx, before: Outreach): Promise<void> {
 export async function deleteOutreach(ctx: Ctx, id: string): Promise<void> {
   await write(ctx, async () => deleteOutreachInner(ctx, await requireOutreach(ctx, id)))
 }
-
-// ── Views ──────────────────────────────────────────────────────────────────
 
 const programRef = {
   id: program.id,

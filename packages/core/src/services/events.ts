@@ -50,8 +50,6 @@ function clockOf(ctx: Ctx): Date {
   return (ctx.clock ?? systemClock)()
 }
 
-// ── CRUD ───────────────────────────────────────────────────────────────────
-
 async function requireEvent(ctx: Ctx, id: string): Promise<DateEvent> {
   const [row] = await db(ctx)
     .select()
@@ -146,8 +144,6 @@ export async function rescheduleDateEvent(ctx: Ctx, raw: unknown): Promise<DateE
     return after!
   })
 }
-
-// ── Views ──────────────────────────────────────────────────────────────────
 
 /** Live events whose program (if any) is live. */
 async function liveEvents(ctx: Ctx, programIds?: string[]): Promise<DateEvent[]> {
@@ -288,8 +284,6 @@ export async function eventViews(ctx: Ctx, ids?: string[]): Promise<EventView[]>
   return views.filter((v) => wanted.has(v.id))
 }
 
-// ── Dashboard ──────────────────────────────────────────────────────────────
-
 function items(views: EventView[], today: string): DashboardItem[] {
   const out: DashboardItem[] = []
   for (const event of views) {
@@ -397,8 +391,6 @@ export async function dashboard(ctx: Ctx, raw: unknown = {}): Promise<Dashboard>
     programCount: list.length,
   }
 }
-
-// ── Reminders ──────────────────────────────────────────────────────────────
 
 export type DueReminder = {
   /** Stable id of this reminder; a moved event gets new keys. */

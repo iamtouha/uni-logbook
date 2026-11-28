@@ -23,8 +23,6 @@ import {
 import { CoreError, db, logChange, notFound, now, write, type Ctx } from './context.ts'
 import { eligibilityFor } from './profile.ts'
 
-// ── Programs ───────────────────────────────────────────────────────────────
-
 export async function createProgram(ctx: Ctx, raw: unknown): Promise<Program> {
   const input = ProgramCreate.parse(raw)
   return write(ctx, async () => {
@@ -228,8 +226,6 @@ export async function suggestions(
   ])
   return { degree, country, rankingSystem, group }
 }
-
-// ── Rankings ───────────────────────────────────────────────────────────────
 
 async function liveRankings(ctx: Ctx, programIds: string[]): Promise<Ranking[]> {
   if (programIds.length === 0) return []

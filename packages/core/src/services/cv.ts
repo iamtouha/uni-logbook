@@ -38,8 +38,6 @@ const STARTER_SECTIONS: { title: string; kind: CvSection['kind'] }[] = [
   { title: 'Skills', kind: 'text' },
 ]
 
-// ── Lookups ────────────────────────────────────────────────────────────────
-
 export async function programRefs(
   ctx: Ctx,
   ids: (string | null)[],
@@ -166,7 +164,6 @@ export async function resolveCvById(ctx: Ctx, id: string): Promise<CvModel> {
   return resolveCv({ ...d, profile: await getProfile(ctx) })
 }
 
-/** The program's CV variant, if it has one. */
 export async function cvForProgram(ctx: Ctx, programId: string): Promise<Cv | null> {
   const [row] = await db(ctx)
     .select()
@@ -199,8 +196,6 @@ export async function cvChangedAt(ctx: Ctx, id: string): Promise<string> {
       .at(-1) ?? ''
   )
 }
-
-// ── CVs ────────────────────────────────────────────────────────────────────
 
 async function insertSection(ctx: Ctx, values: typeof cvSection.$inferInsert): Promise<CvSection> {
   const [row] = await db(ctx).insert(cvSection).values(values).returning()
@@ -388,8 +383,6 @@ export async function tailorCv(ctx: Ctx, raw: unknown): Promise<Cv> {
   })
 }
 
-// ── Sections and entries ───────────────────────────────────────────────────
-
 export async function createCvSection(ctx: Ctx, raw: unknown): Promise<CvSection> {
   const input = CvSectionCreate.parse(raw)
   return write(ctx, async () => {
@@ -522,8 +515,6 @@ export async function reorderCvEntries(ctx: Ctx, raw: unknown): Promise<void> {
   })
 }
 
-// ── PDF export queue ───────────────────────────────────────────────────────
-
 /**
  * Asks for a PDF of a CV. The desktop app renders it (it has Chromium) and
  * stores it as a file, attached to the program: the variant's own program by
@@ -583,7 +574,6 @@ export async function getExportJob(ctx: Ctx, id: string): Promise<CvExportJob> {
   return row
 }
 
-/** Marks a job done (with its file) or failed. */
 export async function finishExportJob(
   ctx: Ctx,
   id: string,

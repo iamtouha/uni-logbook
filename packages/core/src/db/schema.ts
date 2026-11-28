@@ -62,8 +62,6 @@ function bool(name: string) {
   return integer(name, { mode: 'boolean' }).notNull().default(false)
 }
 
-// ── Built-in entities ──────────────────────────────────────────────────────
-
 export const program = sqliteTable(
   'program',
   {
@@ -194,8 +192,6 @@ export const letterRequest = sqliteTable(
   ],
 )
 
-// ── Spending ───────────────────────────────────────────────────────────────
-
 /** A fee or cost, planned or paid, in its own currency; optionally tied to a program. */
 export const expense = sqliteTable(
   'expense',
@@ -214,8 +210,6 @@ export const expense = sqliteTable(
   },
   (t) => [index('expense_program_idx').on(t.programId)],
 )
-
-// ── Custom fields and templates ────────────────────────────────────────────
 
 export type SelectOption = { value: string; label: string }
 export type AppliesTo = { degreeLevel?: DegreeLevel[]; country?: string[] }
@@ -331,8 +325,6 @@ export const programTemplate = sqliteTable(
   ],
 )
 
-// ── CV ─────────────────────────────────────────────────────────────────────
-
 /**
  * A CV. A master has no base_id and owns its sections and entries; a variant
  * (base_id + program_id) owns nothing but an overlay of choices on its master.
@@ -404,8 +396,6 @@ export const cvEntry = sqliteTable(
   },
   (t) => [index('cv_entry_section_idx').on(t.sectionId)],
 )
-
-// ── Files ──────────────────────────────────────────────────────────────────
 
 /**
  * A stored document. The bytes live in <data dir>/files/<sha[0..2]>/<sha>.<ext>,
@@ -483,8 +473,6 @@ export const cvExportJob = sqliteTable(
   (t) => [index('cv_export_job_status_idx').on(t.status)],
 )
 
-// ── Dates ──────────────────────────────────────────────────────────────────
-
 export const dateEvent = sqliteTable(
   'date_event',
   {
@@ -518,8 +506,6 @@ export const dateEvent = sqliteTable(
     index('date_event_expense_idx').on(t.expenseId),
   ],
 )
-
-// ── Profile, settings, audit ───────────────────────────────────────────────
 
 export type TestScore = {
   test: string

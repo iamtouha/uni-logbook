@@ -53,7 +53,6 @@ export type StoredFile = typeof file.$inferSelect
 export type FileLink = typeof fileLink.$inferSelect
 export type CvExportJob = typeof cvExportJob.$inferSelect
 
-/** One row of the Programs table. */
 export type ProgramListItem = Program & {
   rankings: Ranking[]
   /** Custom field values by field key (null = attached but empty). */
@@ -122,8 +121,6 @@ export type PushPreview = {
     appliedVersion: number
   })[]
 }
-
-// ── Dates and calendar ─────────────────────────────────────────────────────
 
 /** The program an event belongs to, with what the calendar filters and colours by. */
 export type EventProgram = Pick<
@@ -201,8 +198,6 @@ export type Dashboard = {
   programCount: number
 }
 
-// ── Outreach, letters, checklist ───────────────────────────────────────────
-
 export type ProgramRef = Pick<Program, 'id' | 'university' | 'programName' | 'department'>
 
 export type OutreachView = Outreach & {
@@ -274,8 +269,6 @@ export type ProgramLetters = {
   letters: LetterView[]
 }
 
-// ── Change log and MCP ─────────────────────────────────────────────────────
-
 export type ChangeView = ChangeLogRow & { description: string; undoable: boolean }
 
 export type UndoResult = { undone: number }
@@ -295,8 +288,6 @@ export type ApproveResult =
   | { status: 'failed'; id: string; error: string }
 
 export type McpStatus = { mode: McpWriteMode; pending: number }
-
-// ── Spending ───────────────────────────────────────────────────────────────
 
 export type ExpenseView = Expense & {
   program: ProgramRef | null
@@ -347,8 +338,6 @@ export type Conversion = {
   asOf: string | null
 }
 
-// ── Daily digest ───────────────────────────────────────────────────────────
-
 export type Digest = {
   homeTimezone: string
   today: string
@@ -368,8 +357,6 @@ export type Digest = {
   /** Nothing above needs attention (unverified dates alone do not count). */
   isEmpty: boolean
 }
-
-// ── CV and files ───────────────────────────────────────────────────────────
 
 /** A master CV with everything it owns, or a variant with its master's content. */
 export type CvDetail = {
@@ -406,11 +393,8 @@ export type ProgramFiles = {
     missing: boolean
   }[]
   other: FileView[]
-  /** The program's CV variant, if it has one. */
   cv: Pick<Cv, 'id' | 'name' | 'updatedAt'> | null
 }
-
-// ── Recently Deleted ───────────────────────────────────────────────────────
 
 export type TrashItem = {
   entity: string

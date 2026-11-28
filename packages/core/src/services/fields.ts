@@ -13,8 +13,6 @@ import { CoreError, db, logChange, notFound, now, write, type Ctx } from './cont
 import { requireProgram } from './programs.ts'
 import { dropFieldItems, syncDocumentItem } from './checklist.ts'
 
-// ── Definitions ────────────────────────────────────────────────────────────
-
 /** Global fields plus, with a programId, that program's one-off fields. */
 export async function listFieldDefinitions(
   ctx: Ctx,
@@ -147,8 +145,6 @@ export async function fieldUsage(ctx: Ctx): Promise<Record<string, number>> {
     .all() as { id: string; n: number }[]
   return Object.fromEntries(rows.map((r) => [r.id, r.n]))
 }
-
-// ── Values ─────────────────────────────────────────────────────────────────
 
 async function homeTimezone(ctx: Ctx): Promise<string> {
   const [p] = await db(ctx).select({ tz: myProfile.homeTimezone }).from(myProfile)

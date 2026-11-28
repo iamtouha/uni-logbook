@@ -160,8 +160,6 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
     )
   }
 
-  // ── Resources ────────────────────────────────────────────────────────────
-
   server.registerResource(
     'program',
     new ResourceTemplate('tracker://programs/{id}', {
@@ -220,8 +218,6 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
       ],
     }),
   )
-
-  // ── Prompts ──────────────────────────────────────────────────────────────
 
   const user = (t: string) => ({
     messages: [{ role: 'user' as const, content: { type: 'text' as const, text: t } }],

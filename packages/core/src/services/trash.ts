@@ -268,7 +268,6 @@ export async function purgeDeleted(
         .get(opts.only.id)
       if (!row) throw new CoreError('That item is not in Recently Deleted')
       add(opts.only.entity, [opts.only.id])
-      // Rows deleted in the same action go with it.
       for (const t of deletedAlongside(ctx, opts.only)) {
         if (KEEP.has(t.entity) || !(TABLE_NAMES as readonly string[]).includes(t.entity)) continue
         const still = sqlite

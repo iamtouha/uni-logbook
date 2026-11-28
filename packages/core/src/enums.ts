@@ -100,9 +100,6 @@ export const ACTORS = ['ui', 'mcp', 'import'] as const
 /** `purge`: one summary row per cleanup of Recently Deleted (never undoable). */
 export const CHANGE_OPS = ['create', 'update', 'delete', 'purge'] as const
 
-// ── CV and files ───────────────────────────────────────────────────────────
-
-/** Page layouts the CV renderer knows. */
 export const CV_LAYOUTS = ['classic', 'compact'] as const
 
 export const PAPER_SIZES = ['a4', 'letter'] as const

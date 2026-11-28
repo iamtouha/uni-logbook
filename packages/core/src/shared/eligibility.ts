@@ -7,7 +7,6 @@ export type EligibilityResult = 'meets' | 'fails' | 'manual'
 
 export type Eligibility = {
   result: EligibilityResult
-  /** The requirement's test name. */
   test: string
   /** Why it fails, or what is missing to decide; empty when it meets. */
   reasons: string[]
