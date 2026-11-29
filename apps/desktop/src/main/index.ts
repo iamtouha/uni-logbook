@@ -11,9 +11,8 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron'
 import {
-  backupsDirFor,
   countdownText,
-  createBackup,
+  DB_FILE_NAME,
   digest,
   digestSummaryLine,
   DIGEST_NOTIFICATION_SETTING,
@@ -26,15 +25,17 @@ import {
   partTitle,
   reminderSource,
   reminderText,
+  resolveDbPath,
   runTrashCleanup,
   setSetting,
-  type BackupInfo,
+  writeDataLocation,
   type Ctx,
   type Digest,
   type DueReminder,
 } from '@uni/core'
 import { DATA_CHANGED_EVENT, UPDATE_STATUS_EVENT } from '../shared/channels.ts'
 import type { Navigation, ReminderSettings } from '../shared/ipc.ts'
+import { askForDataFolder } from './dataFolder.ts'
 import { watchExternalChanges } from './externalChanges.ts'
 import { registerIpc, type DbHolder } from './ipc.ts'
 import { mcpConfig } from './mcpConfig.ts'
@@ -49,7 +50,7 @@ const rendererFile = join(__dirname, '../renderer/index.html')
 // would otherwise show Electron's icon in the dock and window.
 const appIcon = join(__dirname, '../../build/icon.png')
 const hasAppIcon = existsSync(appIcon)
-/** The open database; restoring a backup swaps the connection inside. */
+/** The open database; importing a backup swaps the connection inside. */
 let holder: DbHolder | null = null
 let mainWindow: BrowserWindow | null = null
 /** Screen a clicked notification wants opened; the renderer collects it on focus. */
@@ -71,8 +72,8 @@ const windowColors = () =>
 // matching the installer's (electron-builder appId).
 if (process.platform === 'win32') app.setAppUserModelId('app.unilogbook.desktop')
 
-function databasePath(): string {
-  return process.env.TRACKER_DB?.trim() || join(app.getPath('userData'), 'tracker.db')
+function databasePath(): string | null {
+  return resolveDbPath(process.env, process.platform, app.getPath('userData'))
 }
 
 /** Only our own page (dev server or bundled index.html) may navigate or call IPC. */
@@ -216,18 +217,23 @@ void app.whenReady().then(async () => {
     callback(false),
   )
 
-  const dbPath = databasePath()
-  const backupsDir = backupsDirFor(dbPath)
-  // Back up the existing file before migrations touch it (first launch: nothing to back up).
-  const launchBackup: BackupInfo | null = createBackup(dbPath, backupsDir)
+  let dbPath = databasePath()
+  if (!dbPath) {
+    const dir = await askForDataFolder()
+    if (!dir) {
+      app.quit()
+      return
+    }
+    writeDataLocation(app.getPath('userData'), dir)
+    dbPath = join(dir, DB_FILE_NAME)
+  }
   const tracker = openTracker(dbPath)
   holder = { tracker }
   // Optional neutral starter, created once per database ("Basic application").
   await ensureStarterTemplate({ tracker, actor: 'import', clientName: 'starter' })
   // Checklist items for document requirements saved before checklists existed.
   await syncDocumentChecklists({ tracker, actor: 'ui' })
-  // Recently Deleted: remove for good what has been there longer than trash_days
-  // (after the launch backup above, which still holds it).
+  // Recently Deleted: remove for good what has been there longer than trash_days.
   await runTrashCleanup({ tracker, actor: 'ui', clientName: 'cleanup' }).catch((err: unknown) =>
     console.error('[cleanup]', err),
   )
@@ -345,10 +351,10 @@ void app.whenReady().then(async () => {
   registerIpc({
     db: holder,
     dbPath,
-    backupsDir,
-    dataDir: app.getPath('userData'),
+    configDir: app.getPath('userData'),
+    lockedByEnv: !!process.env.TRACKER_DB?.trim(),
+    dataDir: dirname(dbPath),
     appVersion: app.getVersion(),
-    launchBackup,
     isTrustedSender: (event: IpcMainInvokeEvent) => isAppUrl(event.senderFrame?.url),
     onDataChanged: () => {
       onDataChanged()

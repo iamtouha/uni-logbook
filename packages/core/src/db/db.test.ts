@@ -1,15 +1,14 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createBackup, listBackups, BACKUP_KEEP } from './backup.ts'
 import { describeDatabase, openTracker, DEFAULT_SETTINGS, type Tracker } from './open.ts'
 import { runMigrations } from './migrate.ts'
 import { migrations } from './migrations.generated.ts'
 import { program, ranking, setting, myProfile, fieldDefinition, TABLE_NAMES } from './schema.ts'
-import { backupsDirFor, resolveDbPath } from '../paths.ts'
+import { resolveDbPath, writeDataLocation } from '../paths.ts'
 
 let dir: string
 let opened: Tracker[] = []
@@ -167,56 +166,13 @@ describe('drizzle over node:sqlite', () => {
   })
 })
 
-describe('backups', () => {
-  it('returns null when there is no database yet', () => {
-    expect(createBackup(join(dir, 'nope.db'), join(dir, 'backups'))).toBeNull()
-  })
-
-  it('writes a readable copy that includes uncheckpointed WAL data', async () => {
-    const dbPath = join(dir, 'tracker.db')
-    const t = open(dbPath)
-    await t.db.insert(program).values({ university: 'Kept University', programName: 'PhD' })
-
-    const b = createBackup(dbPath, backupsDirFor(dbPath), new Date(2026, 10, 28, 9, 5))
-    expect(b?.name).toBe('tracker-20261128-0905.db')
-
-    const copy = open(b!.path)
-    const rows = await copy.db.select().from(program)
-    expect(rows.map((r) => r.university)).toEqual(['Kept University'])
-  })
-
-  it('does not overwrite a backup from the same minute', () => {
-    const dbPath = join(dir, 'tracker.db')
-    open(dbPath)
-    const at = new Date(2026, 10, 28, 9, 5)
-    const a = createBackup(dbPath, join(dir, 'b'), at)
-    const b = createBackup(dbPath, join(dir, 'b'), at)
-    expect([a?.name, b?.name]).toEqual(['tracker-20261128-0905.db', 'tracker-20261128-0905-2.db'])
-  })
-
-  it(`keeps only the newest ${BACKUP_KEEP}`, () => {
-    const dbPath = join(dir, 'tracker.db')
-    open(dbPath)
-    const backups = join(dir, 'backups')
-    for (let i = 0; i < BACKUP_KEEP + 5; i++) {
-      createBackup(dbPath, backups, new Date(2026, 0, 1, 0, i))
-    }
-    writeFileSync(join(backups, 'notes.txt'), 'not a backup')
-    const kept = listBackups(backups)
-    expect(kept).toHaveLength(BACKUP_KEEP)
-    expect(kept[0]?.name).toBe('tracker-20260101-0024.db')
-    expect(kept.at(-1)?.name).toBe('tracker-20260101-0005.db')
-  })
-})
-
 describe('resolveDbPath', () => {
-  it('prefers TRACKER_DB and falls back to the app data folder', () => {
-    expect(resolveDbPath({ TRACKER_DB: '/tmp/x.db' })).toBe('/tmp/x.db')
-    expect(resolveDbPath({}, 'darwin')).toMatch(
-      /Library\/Application Support\/Uni Logbook\/tracker\.db$/,
-    )
-    expect(resolveDbPath({ APPDATA: 'C:\\Users\\me\\AppData\\Roaming' }, 'win32')).toBe(
-      'C:\\Users\\me\\AppData\\Roaming\\Uni Logbook\\tracker.db',
-    )
+  it('prefers TRACKER_DB, then the chosen data folder, else none', () => {
+    const config = join(dir, 'config')
+    expect(resolveDbPath({ TRACKER_DB: '/tmp/x.db' }, 'darwin', config)).toBe('/tmp/x.db')
+    expect(resolveDbPath({}, 'darwin', config)).toBeNull()
+    writeDataLocation(config, join(dir, 'data'))
+    expect(resolveDbPath({}, 'darwin', config)).toBe(join(dir, 'data', 'tracker.db'))
+    expect(resolveDbPath({ TRACKER_DB: '/tmp/x.db' }, 'darwin', config)).toBe('/tmp/x.db')
   })
 })

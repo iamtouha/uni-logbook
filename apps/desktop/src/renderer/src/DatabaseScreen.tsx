@@ -1,17 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { ImportFile } from '@uni/core/shared'
-import type { Backup, UpdateStatus } from '../../shared/ipc.ts'
+import type { BackupPick, UpdateStatus } from '../../shared/ipc.ts'
 import { ImportSheet, openImportFile } from './import/ImportSheet.tsx'
 import { call, errorMessage, mutate, useQuery } from './lib/api.ts'
 import { useNav } from './lib/nav.tsx'
 import { Button, ConfirmSheet, Group, Toolbar, ToolbarTitle } from './ui/controls.tsx'
 import { ProfileGroup } from './settings/ProfileGroup.tsx'
-
-function formatBytes(n: number): string {
-  return n < 1024 * 1024
-    ? `${Math.max(1, Math.round(n / 1024))} KB`
-    : `${(n / 1024 / 1024).toFixed(1)} MB`
-}
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -209,15 +203,19 @@ function UpdatesGroup() {
   )
 }
 
-/** Local database status, import/export, backups and restore. */
+const isWindows = window.api.platform === 'win32'
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** Local database status, data folder, import/export and backups. */
 export function DatabaseScreen() {
   const nav = useNav()
   const info = useQuery('app:getInfo')
-  const backups = useQuery('backup:list')
+  const folder = useQuery('dataFolder:get')
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [importing, setImporting] = useState<ImportFile | null>(null)
-  const [restoring, setRestoring] = useState<Backup | null>(null)
+  const [restoring, setRestoring] = useState<BackupPick | null>(null)
+  const [moving, setMoving] = useState<{ dir: string; hasData: boolean } | null>(null)
   const i = info.data
 
   async function run(label: string, fn: () => Promise<string | null>) {
@@ -233,39 +231,40 @@ export function DatabaseScreen() {
     }
   }
 
-  const restored = (r: { restoredFrom: string; safetyBackup: Backup | null; programs: number }) =>
-    `Restored ${r.restoredFrom.split('/').pop()} (${r.programs} programs).` +
-    (r.safetyBackup ? ` The data it replaced is saved as ${r.safetyBackup.name}.` : '')
-
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-surface">
       <Toolbar>
         <ToolbarTitle
           title="Database"
-          subtitle="Profile, reminders, updates, local file, import and export, backups"
+          subtitle="Profile, reminders, updates, data folder, import and export, backups"
         />
         <Button
           disabled={!!busy || !i}
           onClick={() =>
-            void run('restoreFile', async () => {
-              const r = await mutate('backup:restoreFile')
-              return r ? restored(r) : null
+            void run('pick', async () => {
+              const b = await call('backup:pick')
+              if (b) setRestoring(b)
+              return null
             })
           }
         >
-          Restore from File…
+          {busy === 'pick' ? 'Checking…' : 'Import Backup…'}
         </Button>
         <Button
           variant="primary"
           disabled={!!busy || !i}
           onClick={() =>
             void run('backup', async () => {
-              const b = await mutate('backup:create')
-              return `Backed up to ${b.name}`
+              const r = await call('backup:export')
+              if (!r.saved) return null
+              const missing = r.missingFiles
+                ? ` ${plural(r.missingFiles, 'stored file')} could not be found and ${r.missingFiles === 1 ? 'is' : 'are'} not in it.`
+                : ''
+              return `Backed up with ${plural(r.files ?? 0, 'stored file')} to ${r.path}.${missing}`
             })
           }
         >
-          {busy === 'backup' ? 'Backing Up…' : 'Back Up Now'}
+          {busy === 'backup' ? 'Exporting…' : 'Export Backup…'}
         </Button>
       </Toolbar>
       <main className="min-h-0 flex-1 overflow-auto bg-surface-3 px-7 py-5">
@@ -296,6 +295,33 @@ export function DatabaseScreen() {
                   {i.db.tables.length} tables · {i.db.migrations.length} migrations applied
                 </span>
               </Row>
+              <ActionRow
+                title="Data folder"
+                hint={
+                  <span className="selectable font-mono break-all">
+                    {folder.data?.dir ?? 'Loading…'}
+                    {folder.data?.lockedByEnv && (
+                      <span className="font-sans"> · Set by TRACKER_DB</span>
+                    )}
+                  </span>
+                }
+              >
+                <Button onClick={() => void call('dataFolder:reveal')}>
+                  {isWindows ? 'Show in Explorer' : 'Show in Finder'}
+                </Button>
+                <Button
+                  disabled={!!busy || !folder.data || folder.data.lockedByEnv}
+                  onClick={() =>
+                    void run('folder', async () => {
+                      const picked = await call('dataFolder:choose')
+                      if (picked && picked.dir !== folder.data?.dir) setMoving(picked)
+                      return null
+                    })
+                  }
+                >
+                  Change…
+                </Button>
+              </ActionRow>
               <Row label="File">
                 <span className="font-mono text-xs">{i.db.path}</span>
               </Row>
@@ -351,38 +377,6 @@ export function DatabaseScreen() {
                 </Button>
               </ActionRow>
             </Group>
-
-            <Group
-              title={
-                <>
-                  Backups <span className="font-normal text-ink-3">· newest 20 kept</span>
-                </>
-              }
-            >
-              {(backups.data ?? []).length === 0 ? (
-                <p className="m-0 px-3.5 py-2.5 text-ink-3">
-                  None yet. A backup is written each time the app starts.
-                </p>
-              ) : (
-                backups.data!.map((b) => (
-                  <div
-                    key={b.path}
-                    className="flex items-center gap-3 border-b border-line-soft px-3.5 py-1.5 last:border-b-0"
-                  >
-                    <span className="selectable flex-1 font-mono text-xs">{b.name}</span>
-                    {i.launchBackup?.name === b.name && (
-                      <span className="text-xs text-ink-3">this launch</span>
-                    )}
-                    <span className="w-14 text-right text-xs text-ink-3">
-                      {formatBytes(b.sizeBytes)}
-                    </span>
-                    <Button size="sm" disabled={!!busy} onClick={() => setRestoring(b)}>
-                      Restore…
-                    </Button>
-                  </div>
-                ))
-              )}
-            </Group>
           </div>
         )}
       </main>
@@ -403,22 +397,50 @@ export function DatabaseScreen() {
       {restoring && (
         <ConfirmSheet
           open
-          title={`Restore ${restoring.name}?`}
+          title={`Replace all data with ${restoring.fileName}?`}
           message={
             <>
-              The current data is backed up first, then replaced by this backup. Changes made since
-              the backup was taken will only be in that new backup.
+              This backup holds {plural(restoring.programs, 'program')} and{' '}
+              {plural(restoring.files, 'stored file')}. The current data is saved as
+              before-import.zip in the data folder first, replacing the previous one.
             </>
           }
-          confirmLabel="Restore"
+          confirmLabel="Replace"
           busy={!!busy}
           onClose={() => setRestoring(null)}
           onConfirm={() => {
             const b = restoring
             setRestoring(null)
-            void run('restore', async () =>
-              restored(await mutate('backup:restore', { name: b.name })),
-            )
+            void run('restore', async () => {
+              const r = await mutate('backup:import', { token: b.token })
+              return `Imported ${b.fileName} (${plural(r.programs, 'program')}). The data it replaced is saved as ${r.safetyPath}.`
+            })
+          }}
+        />
+      )}
+      {moving && (
+        <ConfirmSheet
+          open
+          title="Restart using another data folder?"
+          message={
+            <>
+              Uni Logbook restarts using {moving.dir}.{' '}
+              {moving.hasData
+                ? 'It opens the Uni Logbook data already in that folder.'
+                : `It starts with an empty database; your current data stays in ${folder.data?.dir ?? 'the current folder'}. Export a backup first to bring it along.`}{' '}
+              Update MCP clients with the new config from the MCP screen.
+            </>
+          }
+          confirmLabel="Restart"
+          busy={!!busy}
+          onClose={() => setMoving(null)}
+          onConfirm={() => {
+            const dir = moving.dir
+            setMoving(null)
+            void run('folder', async () => {
+              await call('dataFolder:set', { dir })
+              return null
+            })
           }}
         />
       )}

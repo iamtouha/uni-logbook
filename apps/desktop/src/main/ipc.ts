@@ -1,6 +1,7 @@
 import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
-import { basename } from 'node:path'
+import { basename, isAbsolute, join } from 'node:path'
 import {
+  app,
   BrowserWindow,
   clipboard,
   dialog,
@@ -11,7 +12,7 @@ import {
 } from 'electron'
 import { ZodError } from 'zod'
 import * as core from '@uni/core'
-import type { BackupInfo, Ctx, ImportFile, Tracker, Workbook } from '@uni/core'
+import type { BackupInspection, Ctx, ImportFile, Tracker, Workbook } from '@uni/core'
 import type { Channel } from '../shared/channels.ts'
 import {
   contract,
@@ -23,22 +24,23 @@ import {
   type Navigation,
   type Output,
   type ReminderSettings,
-  type RestoreSummary,
   type UpdateStatus,
 } from '../shared/ipc.ts'
+import { folderHasData, folderProblem, pickDataFolder } from './dataFolder.ts'
 import { openFile, quickLook, revealFile, safeName, thumbnail } from './files.ts'
 import { cvPdf } from './pdf.ts'
 
-/** The open database. Restore swaps `tracker` for a new connection. */
+/** The open database. Importing a backup swaps `tracker` for a new connection. */
 export type DbHolder = { tracker: Tracker }
 
 export type IpcContext = {
   db: DbHolder
   dbPath: string
-  backupsDir: string
+  /** Electron userData: holds data-location.json. */
+  configDir: string
+  lockedByEnv: boolean
   dataDir: string
   appVersion: string
-  launchBackup: BackupInfo | null
   /** True when the IPC call comes from our own renderer page. */
   isTrustedSender: (event: IpcMainInvokeEvent) => boolean
   /** Called after any IPC call that changed the database. */
@@ -134,19 +136,11 @@ export function registerIpc(ctx: IpcContext): void {
     return { wb, sheet }
   }
 
-  async function restoreFrom(path: string): Promise<RestoreSummary> {
-    try {
-      const r = await core.restoreDatabase({
-        tracker: ctx.db.tracker,
-        from: path,
-        backupsDir: ctx.backupsDir,
-      })
-      ctx.db.tracker = r.tracker
-      return { restoredFrom: r.restoredFrom, safetyBackup: r.safetyBackup, programs: r.programs }
-    } catch (err) {
-      if (err instanceof core.RestoreError) ctx.db.tracker = err.tracker
-      throw err
-    }
+  // The one backup zip checked and waiting for the user to confirm its import.
+  let picked: { token: string; inspection: BackupInspection } | null = null
+  function dropPicked() {
+    if (picked) core.discardInspection(picked.inspection)
+    picked = null
   }
 
   /** Stores files one by one, all in one undo batch. */
@@ -190,27 +184,72 @@ export function registerIpc(ctx: IpcContext): void {
       node: process.versions.node,
       dataDir: ctx.dataDir,
       db: core.describeDatabase(ctx.db.tracker),
-      launchBackup: ctx.launchBackup,
     }),
-    'backup:create': () => {
-      const b = core.createBackup(ctx.dbPath, ctx.backupsDir)
-      if (!b) throw new core.CoreError('No database file to back up')
-      return b
-    },
-    'backup:list': () => core.listBackups(ctx.backupsDir),
-    'backup:restore': async ({ name }) => {
-      const backup = core.listBackups(ctx.backupsDir).find((b) => b.name === name)
-      if (!backup) throw new core.CoreError('That backup no longer exists')
-      return restoreFrom(backup.path)
-    },
-    'backup:restoreFile': async (_input, sender) => {
-      const path = await openDialog(sender, {
-        title: 'Restore from Backup',
-        defaultPath: ctx.backupsDir,
-        properties: ['openFile'],
-        filters: [{ name: 'Uni Logbook database', extensions: ['db', 'sqlite'] }],
+    'backup:export': async (_input, sender) => {
+      const path = await saveDialog(sender, {
+        title: 'Export Backup',
+        defaultPath: join(app.getPath('documents'), `Uni Logbook backup ${fileStamp()}.zip`),
+        filters: [{ name: 'Uni Logbook backup', extensions: ['zip'] }],
       })
-      return path ? restoreFrom(path) : null
+      if (!path) return { saved: false }
+      const r = await core.exportArchive(ctx.db.tracker, path, { appVersion: ctx.appVersion })
+      return { saved: true, path: r.path, files: r.files, missingFiles: r.missingFiles }
+    },
+    'backup:pick': async (_input, sender) => {
+      const path = await openDialog(sender, {
+        title: 'Import Backup',
+        defaultPath: app.getPath('documents'),
+        properties: ['openFile'],
+        filters: [{ name: 'Uni Logbook backup', extensions: ['zip'] }],
+      })
+      if (!path) return null
+      dropPicked()
+      const inspection = await core.inspectBackup(path)
+      picked = { token: crypto.randomUUID(), inspection }
+      return {
+        token: picked.token,
+        fileName: inspection.fileName,
+        createdAt: inspection.createdAt,
+        programs: inspection.programs,
+        files: inspection.files,
+      }
+    },
+    'backup:import': async ({ token }) => {
+      if (picked?.token !== token) {
+        throw new core.CoreError('Choose the backup again: it is no longer loaded')
+      }
+      const { inspection } = picked
+      picked = null
+      try {
+        const r = await core.importBackup({
+          tracker: ctx.db.tracker,
+          inspection,
+          safetyPath: join(ctx.dataDir, 'before-import.zip'),
+          appVersion: ctx.appVersion,
+        })
+        ctx.db.tracker = r.tracker
+        return { programs: r.programs, filesAdded: r.filesAdded, safetyPath: r.safety.path }
+      } catch (err) {
+        if (err instanceof core.RestoreError) ctx.db.tracker = err.tracker
+        core.discardInspection(inspection)
+        throw err
+      }
+    },
+    'dataFolder:get': () => ({ dir: ctx.dataDir, lockedByEnv: ctx.lockedByEnv }),
+    'dataFolder:reveal': () => shell.showItemInFolder(ctx.dbPath),
+    'dataFolder:choose': async (_input, sender) => {
+      const dir = await pickDataFolder(BrowserWindow.fromWebContents(sender))
+      return dir ? { dir, hasData: folderHasData(dir) } : null
+    },
+    'dataFolder:set': ({ dir }) => {
+      if (ctx.lockedByEnv) {
+        throw new core.CoreError('The data folder is set by TRACKER_DB')
+      }
+      const problem = isAbsolute(dir) ? folderProblem(dir) : 'Choose a folder by its full path.'
+      if (problem) throw new core.CoreError(problem)
+      core.writeDataLocation(ctx.configDir, dir)
+      app.relaunch()
+      app.exit(0)
     },
     'shell:openExternal': async ({ url }) => {
       await shell.openExternal(url)

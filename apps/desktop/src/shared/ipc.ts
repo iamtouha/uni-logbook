@@ -131,8 +131,6 @@ import type { Channel } from './channels.ts'
 export type EmailFileResult =
   { fileName: string; proposal: EmailProposal } | { fileName: string; error: string }
 
-export type Backup = { path: string; name: string; sizeBytes: number }
-
 export type AppInfo = {
   appVersion: string
   electron: string
@@ -146,14 +144,26 @@ export type AppInfo = {
     migrations: string[]
     tables: string[]
   }
-  launchBackup: Backup | null
 }
 
-export type RestoreSummary = {
-  restoredFrom: string
-  /** Backup of the data that was replaced. */
-  safetyBackup: Backup | null
+export type BackupPick = {
+  token: string
+  fileName: string
+  createdAt: string
   programs: number
+  files: number
+}
+
+export type BackupImported = {
+  programs: number
+  filesAdded: number
+  /** before-import.zip: the data the import replaced. */
+  safetyPath: string
+}
+
+export type DataFolderInfo = {
+  dir: string
+  lockedByEnv: boolean
 }
 
 export type Saved = { saved: boolean; path?: string }
@@ -251,14 +261,28 @@ const FileTarget = z.strictObject({
 
 export const contract = {
   'app:getInfo': ch<AppInfo>()(none),
-  'backup:create': ch<Backup>()(none),
-  'backup:list': ch<Backup[]>()(none),
-  /** Restores a backup from the backups folder, by file name. */
-  'backup:restore': ch<RestoreSummary>()(
-    z.strictObject({ name: z.string().regex(/^tracker-\d{8}-\d{4}(-\d+)?\.db$/) }),
+  /** Save dialog in main, then a zip of the database and every stored file. */
+  'backup:export': ch<Saved & { files?: number; missingFiles?: number }>()(none),
+  /** Open dialog in main; checks the zip and keeps it for backup:import. null = cancelled. */
+  'backup:pick': ch<BackupPick | null>()(none),
+  /** Replaces all data with a picked backup (the current data goes to before-import.zip). */
+  'backup:import': ch<BackupImported>()(z.strictObject({ token: z.uuid() })),
+  'dataFolder:get': ch<DataFolderInfo>()(none),
+  'dataFolder:reveal': ch<void>()(none),
+  /** Folder dialog in main; changes nothing. null = cancelled. */
+  'dataFolder:choose': ch<{ dir: string; hasData: boolean } | null>()(none),
+  /** Saves the folder and restarts the app on it. */
+  'dataFolder:set': ch<void>()(
+    z.strictObject({
+      dir: z
+        .string()
+        .min(1)
+        .max(4096)
+        .refine((d) => d.startsWith('/') || /^[A-Za-z]:[\\/]/.test(d) || d.startsWith('\\\\'), {
+          message: 'Give the full path of the folder',
+        }),
+    }),
   ),
-  /** Shows an open dialog in main and restores the chosen file. null = cancelled. */
-  'backup:restoreFile': ch<RestoreSummary | null>()(none),
   'shell:openExternal': ch<void>()(z.strictObject({ url: z.url({ protocol: /^https?$/ }) })),
   /** The renderer's own clipboard needs a permission the app denies; main writes it. */
   'clipboard:writeText': ch<void>()(z.strictObject({ text: z.string().max(100_000) })),

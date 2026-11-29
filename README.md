@@ -109,7 +109,7 @@ All under **Database**:
 
 - **Import a spreadsheet** (`.xlsx`): map columns to fields, preview, then import. Rows already in the tracker are skipped.
 - **Export programs** to `.xlsx` or CSV from any saved view in **Programs**, or **Export all data as JSON**.
-- **Backups**: one is made at each launch (the last 20 are kept). You can back up now or restore a backup.
+- **Backups**: **Export Backup…** saves one `.zip` with the database and every stored file. **Import Backup…** replaces all data with a backup zip. The data it replaces is first saved as `before-import.zip` in the data folder, which replaces the previous one. Backups are only made when you ask.
 
 ### Undo and Recently Deleted
 
@@ -147,7 +147,7 @@ On macOS, with the app in Applications, the config looks like this:
       "args": ["/Applications/Uni Logbook.app/Contents/Resources/mcp/uni-logbook-mcp.mjs"],
       "env": {
         "ELECTRON_RUN_AS_NODE": "1",
-        "TRACKER_DB": "/Users/<you>/Library/Application Support/Uni Logbook/tracker.db"
+        "TRACKER_DB": "/Users/<you>/Documents/Uni Logbook/tracker.db"
       }
     }
   }
@@ -200,12 +200,9 @@ Things to ask:
 
 ## Your data
 
-The database is a single file:
+On first launch, the app asks you to choose a data folder. It holds the database (`tracker.db`), stored files (`files/`) and the live calendar file. **Database → Data folder** shows the folder and can switch to another one. A folder with no data starts empty, so export a backup first and import it after switching. Then copy the new MCP config from the MCP screen.
 
-- macOS: `~/Library/Application Support/Uni Logbook/tracker.db`
-- Windows: `%APPDATA%\Uni Logbook\tracker.db`
-
-Backups are in `backups/` and stored files in `files/`, next to it. **Database** shows the file's location.
+The app keeps only the folder's location in `~/Library/Application Support/Uni Logbook/data-location.json` (Windows: `%APPDATA%\Uni Logbook\data-location.json`).
 
 The app uses the network only to:
 

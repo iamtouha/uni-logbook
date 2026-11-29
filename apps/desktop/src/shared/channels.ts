@@ -2,10 +2,13 @@
 // preload can import it; the zod contract for each channel is in ./ipc.ts.
 export const CHANNELS = [
   'app:getInfo',
-  'backup:create',
-  'backup:list',
-  'backup:restore',
-  'backup:restoreFile',
+  'backup:export',
+  'backup:pick',
+  'backup:import',
+  'dataFolder:get',
+  'dataFolder:reveal',
+  'dataFolder:choose',
+  'dataFolder:set',
   'shell:openExternal',
   'clipboard:writeText',
   'programs:list',
