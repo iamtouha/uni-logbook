@@ -100,7 +100,23 @@ export const ACTORS = ['ui', 'mcp', 'import'] as const
 /** `purge`: one summary row per cleanup of Recently Deleted (never undoable). */
 export const CHANGE_OPS = ['create', 'update', 'delete', 'purge'] as const
 
-export const CV_LAYOUTS = ['classic', 'compact'] as const
+/** CV designs (the column is `layout`; the app calls it Design). */
+export const CV_LAYOUTS = [
+  'classic',
+  'compact',
+  'modern',
+  'sidebar',
+  'academic',
+  'scholar',
+  'minimal',
+] as const
+
+/** CV theme knobs; each design has its own default for every one. */
+export const CV_FONTS = ['serif', 'book', 'sans', 'humanist'] as const
+export const CV_SPACINGS = ['tight', 'normal', 'relaxed'] as const
+export const CV_MARGINS = ['narrow', 'normal', 'wide'] as const
+/** Dates on the right of an entry's title, or in a gutter on its left. */
+export const CV_DATE_POSITIONS = ['right', 'left'] as const
 
 export const PAPER_SIZES = ['a4', 'letter'] as const
 
@@ -137,6 +153,10 @@ export type Actor = (typeof ACTORS)[number]
 export type ChangeOp = (typeof CHANGE_OPS)[number]
 export type CvLayout = (typeof CV_LAYOUTS)[number]
 export type PaperSize = (typeof PAPER_SIZES)[number]
+export type CvFont = (typeof CV_FONTS)[number]
+export type CvSpacing = (typeof CV_SPACINGS)[number]
+export type CvMargins = (typeof CV_MARGINS)[number]
+export type CvDatePosition = (typeof CV_DATE_POSITIONS)[number]
 export type CvSectionKind = (typeof CV_SECTION_KINDS)[number]
 export type FileSource = (typeof FILE_SOURCES)[number]
 export type ExportJobStatus = (typeof EXPORT_JOB_STATUSES)[number]

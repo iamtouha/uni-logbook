@@ -24,6 +24,7 @@ import {
   CvSectionUpdate,
   CvUpdate,
   CvVariantCreate,
+  type CvTheme,
   ReorderCvEntries,
   ReorderCvSections,
   TailorCv,
@@ -226,7 +227,23 @@ export async function updateCv(ctx: Ctx, raw: unknown): Promise<Cv> {
         'A program CV takes its header from its master; change the summary for this program with tailor_cv (path "summary")',
       )
     }
-    const [after] = await db(ctx).update(cv).set(patch).where(eq(cv.id, id)).returning()
+    if (
+      before.baseId &&
+      (patch.layout !== undefined || patch.paper !== undefined || patch.theme !== undefined)
+    ) {
+      throw new CoreError('A program CV uses its master’s design; change it on the master CV')
+    }
+    const set: Partial<Cv> = { ...patch, theme: undefined }
+    if (patch.theme) {
+      // Merged into the stored theme; a null key goes back to the design's default.
+      const theme: Record<string, unknown> = { ...before.theme }
+      for (const [k, v] of Object.entries(patch.theme)) {
+        if (v == null) delete theme[k]
+        else theme[k] = v
+      }
+      set.theme = theme as CvTheme
+    }
+    const [after] = await db(ctx).update(cv).set(set).where(eq(cv.id, id)).returning()
     await logChange(ctx, 'cv', id, 'update', before, after)
     return after!
   })
@@ -265,6 +282,7 @@ export async function duplicateCv(ctx: Ctx, raw: unknown): Promise<Cv> {
         name: input.name ?? `${src.name} copy`,
         layout: src.layout,
         paper: src.paper,
+        theme: src.theme,
         header: src.header,
         summary: src.summary,
       })
@@ -277,6 +295,8 @@ export async function duplicateCv(ctx: Ctx, raw: unknown): Promise<Cv> {
         title: s.title,
         kind: s.kind,
         body: s.body,
+        side: s.side,
+        numbered: s.numbered,
         sortOrder: s.sortOrder,
       })
       for (const e of entries.filter((x) => x.sectionId === s.id)) {

@@ -37,7 +37,7 @@ import {
   TUITION_PERIODS,
 } from '../enums.ts'
 import type { DateEventKind, DegreeLevel } from '../enums.ts'
-import type { CvHeader, CvOverlay, ProgramFilter } from '../shared/schemas.ts'
+import type { CvHeader, CvOverlay, CvTheme, ProgramFilter } from '../shared/schemas.ts'
 
 const notDeleted = sql`deleted_at IS NULL`
 
@@ -339,6 +339,11 @@ export const cv = sqliteTable(
     programId: text('program_id').references(() => program.id),
     layout: text('layout', { enum: CV_LAYOUTS }).notNull().default('classic'),
     paper: text('paper', { enum: PAPER_SIZES }).notNull().default('a4'),
+    /** Masters only (program CVs use their master's): overrides of the design's defaults. */
+    theme: text('theme', { mode: 'json' })
+      .$type<CvTheme>()
+      .notNull()
+      .default(sql`'{}'`),
     header: text('header', { mode: 'json' })
       .$type<CvHeader>()
       .notNull()
@@ -367,6 +372,10 @@ export const cvSection = sqliteTable(
     kind: text('kind', { enum: CV_SECTION_KINDS }).notNull().default('entries'),
     /** Markdown body of a `text` section. */
     body: text('body'),
+    /** Sidebar design: print in the side column. */
+    side: bool('side'),
+    /** Number the entries. */
+    numbered: bool('numbered'),
     sortOrder: integer('sort_order').notNull().default(0),
   },
   (t) => [index('cv_section_cv_idx').on(t.cvId)],
