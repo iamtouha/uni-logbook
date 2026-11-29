@@ -158,10 +158,15 @@ export const outreach = sqliteTable(
     repliedAt: text('replied_at'),
     followUpDue: text('follow_up_due'),
     nextStep: text('next_step'),
+    /** Message-ID header of the sent email, when it was logged from a saved email or by MCP. */
+    messageId: text('message_id'),
+    /** Message-ID header of the reply, so the same reply is not recorded twice. */
+    replyMessageId: text('reply_message_id'),
   },
   (t) => [
     index('outreach_contact_idx').on(t.contactId),
     index('outreach_program_idx').on(t.programId),
+    uniqueIndex('outreach_message_id_unique').on(t.messageId).where(notDeleted),
   ],
 )
 

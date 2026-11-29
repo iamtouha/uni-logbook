@@ -1,7 +1,7 @@
 // Contacts, program_contact links and the outreach log. Each email still
 // waiting for a reply keeps one follow_up date_event (linked by outreach_id),
 // created and moved here whenever the outreach is saved; a reply removes it.
-import { and, asc, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm'
 import { addDaysToDate, daysBetweenDates, todayIn } from '../dates.ts'
 import { contact, dateEvent, outreach, program, programContact } from '../db/schema.ts'
 import type {
@@ -23,7 +23,7 @@ import {
   OutreachUpdate,
 } from '../shared/schemas.ts'
 import { REPLY_STATUSES } from '../enums.ts'
-import { db, logChange, notFound, now, write, type Ctx } from './context.ts'
+import { CoreError, db, logChange, notFound, now, write, type Ctx } from './context.ts'
 import { requireProgram } from './programs.ts'
 import { getSetting, homeTimezone } from './settings.ts'
 
@@ -225,6 +225,23 @@ async function requireOutreach(ctx: Ctx, id: string): Promise<Outreach> {
   return row
 }
 
+export async function findByMessageId(
+  ctx: Ctx,
+  messageId: string,
+): Promise<{ id: string; contactName: string; sentAt: string } | null> {
+  const [row] = await db(ctx)
+    .select({ id: outreach.id, contactName: contact.name, sentAt: outreach.sentAt })
+    .from(outreach)
+    .innerJoin(contact, eq(contact.id, outreach.contactId))
+    .where(
+      and(
+        isNull(outreach.deletedAt),
+        or(eq(outreach.messageId, messageId), eq(outreach.replyMessageId, messageId)),
+      ),
+    )
+  return row ?? null
+}
+
 async function today(ctx: Ctx): Promise<string> {
   return todayIn(await homeTimezone(ctx), ctx.clock)
 }
@@ -235,6 +252,14 @@ export async function logOutreach(ctx: Ctx, raw: unknown): Promise<Outreach> {
   return write(ctx, async () => {
     const c = await requireContact(ctx, input.contactId)
     if (input.programId) await requireProgram(ctx, input.programId)
+    if (input.messageId) {
+      const same = await findByMessageId(ctx, input.messageId)
+      if (same) {
+        throw new CoreError(
+          `This email is already logged: to ${same.contactName}, sent ${same.sentAt}`,
+        )
+      }
+    }
     const replyStatus = input.replyStatus ?? 'waiting'
     const followUpDue =
       input.followUpDue !== undefined

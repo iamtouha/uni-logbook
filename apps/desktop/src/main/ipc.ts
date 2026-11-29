@@ -16,6 +16,7 @@ import type { Channel } from '../shared/channels.ts'
 import {
   contract,
   type AppInfo,
+  type EmailFileResult,
   type Input,
   type LiveCalendarInfo,
   type McpConfigInfo,
@@ -158,6 +159,27 @@ export function registerIpc(ctx: IpcContext): void {
       for (const path of paths) out.push(await core.addFileFromPath(c, { path, ...target }))
       return out
     })
+  }
+
+  async function readEmails(paths: string[], programId: string | null | undefined) {
+    const c = ui()
+    const out: EmailFileResult[] = []
+    for (const path of paths) {
+      const fileName = basename(path)
+      try {
+        if (!/\.(eml|msg)$/i.test(fileName)) {
+          throw new core.CoreError('Not a saved email (.eml or .msg)')
+        }
+        if ((await stat(path)).size > core.MAX_EMAIL_BYTES) {
+          throw new core.CoreError('This email file is too large')
+        }
+        const parsed = await core.parseEmail(new Uint8Array(await readFile(path)), fileName)
+        out.push({ fileName, proposal: await core.proposeEmail(c, parsed, { programId }) })
+      } catch (err) {
+        out.push({ fileName, error: err instanceof Error ? err.message : String(err) })
+      }
+    }
+    return out
   }
 
   const handlers: Handlers = {
@@ -361,6 +383,21 @@ export function registerIpc(ctx: IpcContext): void {
     'outreach:log': (input) => core.logOutreach(ui(), input),
     'outreach:update': (input) => core.updateOutreach(ui(), input),
     'outreach:delete': ({ id }) => core.deleteOutreach(ui(), id),
+    'email:read': ({ paths, programId }) => readEmails(paths, programId),
+    'email:pick': async ({ programId }, sender) => {
+      const win = BrowserWindow.fromWebContents(sender)
+      const options: Electron.OpenDialogOptions = {
+        title: 'Import Email',
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'Saved emails', extensions: ['eml', 'msg'] }],
+      }
+      const r = win
+        ? await dialog.showOpenDialog(win, options)
+        : await dialog.showOpenDialog(options)
+      if (r.canceled || r.filePaths.length === 0) return []
+      return readEmails(r.filePaths.slice(0, 50), programId)
+    },
+    'email:log': (input) => core.logEmail(ui(), input),
 
     'recommenders:list': () => core.listRecommenders(ui()),
     'recommenders:create': (input) => core.createRecommender(ui(), input),

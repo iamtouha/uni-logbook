@@ -223,6 +223,35 @@ export type ContactView = Contact & {
   outreach: OutreachView[]
 }
 
+/** A sent email read from a saved email, ready for the Log Email sheet. */
+export type EmailDraft = {
+  /** A known contact the email went to, else null and `newContact` is filled. */
+  contactId: string | null
+  newContact: { name: string; email: string } | null
+  programId: string | null
+  sentAt: string
+  subject: string | null
+  summary: string | null
+  messageId: string | null
+  /** The From address, remembered as the user's own once the email is logged. */
+  myAddress: string | null
+  /** True when nothing showed whether the user sent or received it. */
+  guessed: boolean
+}
+
+export type EmailProposal =
+  | { kind: 'sent'; draft: EmailDraft }
+  | {
+      kind: 'reply'
+      outreachId: string
+      contactName: string
+      repliedAt: string
+      replyMessageId: string | null
+    }
+  | { kind: 'duplicate'; outreachId: string; contactName: string }
+  /** From a contact with no logged email to mark as replied. */
+  | { kind: 'unmatched'; contactName: string | null; from: string | null }
+
 export type ProgramPeople = {
   today: string
   followUpDays: number

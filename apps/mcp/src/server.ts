@@ -71,6 +71,8 @@ function readSummary(name: string, r: unknown): string {
       return `${String(o.amount)} ${String(o.from)} = ${String(o.result)} ${String(o.to)}`
     case 'get_digest':
       return `Digest for ${String(o.today)}`
+    case 'list_contacts':
+      return `${(r as unknown[]).length} contact(s)`
     case 'list_cvs':
       return `${(r as unknown[]).length} CV(s)`
     case 'get_cv':
@@ -246,6 +248,34 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
         ].join('\n'),
       )
     },
+  )
+
+  server.registerPrompt(
+    'log_emails_from_mailbox',
+    {
+      description:
+        'Log my emails to contacts and their replies from my mailbox (needs a mail connector in this client)',
+      argsSchema: {
+        since: z
+          .string()
+          .optional()
+          .describe('Look at mail from this date on (YYYY-MM-DD); default the last 30 days'),
+      },
+    },
+    async ({ since }) =>
+      user(
+        [
+          `Bring my outreach log up to date from my mailbox, for mail ${since ? `since ${since}` : 'from the last 30 days'}.`,
+          '1. Call list_contacts to get my contacts and their email addresses.',
+          '2. With the mail connector, find emails I sent to those addresses (my Sent folder) and emails I received from them.',
+          '   Also look for emails I sent to professors or admissions staff who are not contacts yet, and ask me before logging those.',
+          '3. Call log_email once per email, oldest first, with its headers as the connector gives them (messageId, inReplyTo and references when available).',
+          '   Set direction: sent for my emails, received for theirs. For a reply, set replyStatus from what it says (positive, no_funding, negative or no_reply).',
+          '4. Skip newsletters, automated mail and emails that are not about my applications.',
+          '5. Finish with a short list: what was logged, which replies were recorded, and anything skipped or unmatched.',
+          'If no mail connector is available, say so and stop.',
+        ].join('\n'),
+      ),
   )
 
   server.registerPrompt(

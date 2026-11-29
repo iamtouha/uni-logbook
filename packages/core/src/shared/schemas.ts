@@ -500,6 +500,9 @@ const outreachFields = {
   /** Defaults to sent date + the follow-up-days setting. */
   followUpDue: IsoDate.nullish(),
   nextStep: optText(500),
+  /** Message-ID header of the sent email; the same email is not logged twice. */
+  messageId: optText(1000),
+  replyMessageId: optText(1000),
 }
 
 export const OutreachLog = z.strictObject({
@@ -512,6 +515,38 @@ export const OutreachUpdate = z.strictObject({
   patch: z.strictObject(outreachFields).partial(),
 })
 export type OutreachUpdate = z.input<typeof OutreachUpdate>
+const EmailAddress = z.strictObject({
+  name: z.string().trim().max(200).nullish(),
+  address: z.string().trim().toLowerCase().max(320),
+})
+export type EmailAddress = z.infer<typeof EmailAddress>
+
+/** The parts of an email the outreach log uses, from a saved .eml/.msg or an MCP client. */
+export const ParsedEmail = z.strictObject({
+  messageId: z.string().trim().max(1000).nullish(),
+  inReplyTo: z.string().trim().max(1000).nullish(),
+  references: z.array(z.string().trim().max(1000)).max(500).default([]),
+  from: EmailAddress.nullish(),
+  to: z.array(EmailAddress).max(500).default([]),
+  cc: z.array(EmailAddress).max(500).default([]),
+  /** When it was sent, an ISO instant. Missing means today. */
+  date: z.iso.datetime({ offset: true }).nullish(),
+  subject: z.string().trim().max(1000).nullish(),
+  text: z.string().max(500_000).nullish(),
+})
+export type ParsedEmail = z.infer<typeof ParsedEmail>
+
+export const EMAIL_DIRECTIONS = ['sent', 'received'] as const
+
+export const EmailLog = z.strictObject({
+  outreach: OutreachLog,
+  /** The user's own From address, remembered so later emails are recognised as sent. */
+  myAddress: z.string().trim().toLowerCase().max(320).nullish(),
+  /** Saved on the contact when it has no email address yet. */
+  contactEmail: z.string().trim().toLowerCase().max(200).nullish(),
+})
+export type EmailLog = z.input<typeof EmailLog>
+
 export const OutreachFilter = z.strictObject({
   replyStatus: z.array(z.enum(REPLY_STATUSES)).optional(),
   programId: Id.optional(),

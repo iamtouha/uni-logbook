@@ -4,6 +4,12 @@ import type { Contact, ContactView, OutreachView } from '@uni/core/shared'
 import { mutate, useQuery } from '../lib/api.ts'
 import { ReplyBadge, formatDay, programLabel } from '../lib/people.tsx'
 import { ContactSheet } from '../outreach/ContactSheet.tsx'
+import {
+  EmailDropArea,
+  EmailImportNotice,
+  EmailImportSheets,
+  useEmailImport,
+} from '../outreach/EmailImport.tsx'
 import { EmailSheet } from '../outreach/EmailSheet.tsx'
 import { FollowUpCell } from '../outreach/OutreachScreen.tsx'
 import { Button, Empty, Group, cx } from '../ui/controls.tsx'
@@ -17,11 +23,12 @@ type SheetState =
 export function People({ programId }: { programId: string }) {
   const q = useQuery('people:forProgram', { programId })
   const [sheet, setSheet] = useState<SheetState>(null)
+  const imp = useEmailImport(programId)
   if (!q.data) return <p className="p-6 text-ink-3">{q.error ?? 'Loading…'}</p>
   const d = q.data
 
   return (
-    <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-5">
+    <EmailDropArea imp={imp} className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-5">
       <div className="flex items-center gap-2">
         <span className="flex-1 text-xs text-ink-3">
           Follow-ups are added {d.followUpDays} days after each email and cleared by a reply.
@@ -29,10 +36,14 @@ export function People({ programId }: { programId: string }) {
         <Button size="sm" onClick={() => setSheet({ kind: 'contact' })}>
           Add Contact…
         </Button>
+        <Button size="sm" onClick={imp.pick} title="Log emails from saved .eml or .msg files">
+          Import Email…
+        </Button>
         <Button size="sm" variant="primary" onClick={() => setSheet({ kind: 'email' })}>
           Log Email…
         </Button>
       </div>
+      <EmailImportNotice imp={imp} />
       {d.contacts.length === 0 ? (
         <div className="rounded-lg border border-line bg-surface">
           <Empty title="No contacts yet">
@@ -68,7 +79,8 @@ export function People({ programId }: { programId: string }) {
           onClose={() => setSheet(null)}
         />
       )}
-    </div>
+      <EmailImportSheets imp={imp} today={d.today} followUpDays={d.followUpDays} />
+    </EmailDropArea>
   )
 }
 

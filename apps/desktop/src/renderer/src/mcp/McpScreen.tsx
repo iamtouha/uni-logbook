@@ -309,6 +309,12 @@ function ConnectGroup() {
             text={client.snippet}
           />
           <CopyBlock label="Claude Code" text={client.claudeCodeCommand} />
+          <p className="m-0 border-t border-line-soft px-3.5 py-2.5 text-xs text-ink-2">
+            To log emails from your mailbox, also connect a mail connector (such as Gmail) to the
+            same client, then run the <code className="font-mono">log_emails_from_mailbox</code>{' '}
+            prompt or ask Claude to log your emails to professors. Uni Logbook never reads your mail
+            itself.
+          </p>
         </>
       )}
     </Group>

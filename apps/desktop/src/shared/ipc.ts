@@ -16,6 +16,8 @@ import {
   LetterRequestUpdate,
   OutreachFilter,
   OutreachLog,
+  EmailLog,
+  type EmailProposal,
   OutreachUpdate,
   ProfileUpdate,
   RecommenderInput,
@@ -124,6 +126,9 @@ import {
   MCP_WRITE_MODES,
 } from '@uni/core/shared'
 import type { Channel } from './channels.ts'
+
+export type EmailFileResult =
+  { fileName: string; proposal: EmailProposal } | { fileName: string; error: string }
 
 export type Backup = { path: string; name: string; sizeBytes: number }
 
@@ -365,6 +370,16 @@ export const contract = {
   'outreach:log': ch<Outreach>()(OutreachLog),
   'outreach:update': ch<Outreach>()(OutreachUpdate),
   'outreach:delete': ch<void>()(byId),
+  /** Reads saved emails (.eml, .msg) dropped on the window; logs nothing. */
+  'email:read': ch<EmailFileResult[]>()(
+    z.strictObject({
+      paths: z.array(z.string().min(1).max(4096)).min(1).max(50),
+      programId: Id.nullish(),
+    }),
+  ),
+  /** Shows an open dialog for saved emails, then reads them like email:read. */
+  'email:pick': ch<EmailFileResult[]>()(z.strictObject({ programId: Id.nullish() })),
+  'email:log': ch<Outreach>()(EmailLog),
 
   'recommenders:list': ch<RecommenderView[]>()(none),
   'recommenders:create': ch<Recommender>()(RecommenderInput),
