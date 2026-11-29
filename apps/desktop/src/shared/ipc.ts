@@ -146,7 +146,6 @@ export type AppInfo = {
   }
 }
 
-/** A checked backup zip waiting for the user to confirm the import. */
 export type BackupPick = {
   token: string
   fileName: string
@@ -164,7 +163,6 @@ export type BackupImported = {
 
 export type DataFolderInfo = {
   dir: string
-  /** TRACKER_DB is set, so the folder cannot be changed here. */
   lockedByEnv: boolean
 }
 

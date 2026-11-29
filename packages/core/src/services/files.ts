@@ -508,11 +508,7 @@ export async function cleanUpUnusedFiles(ctx: Ctx): Promise<{ removed: number; b
 
 export type BackupBlob = { entry: string; path: string }
 
-/**
- * Stored bytes of every file row (live or in Recently Deleted), once each, for
- * a backup zip. `entry` is the path inside the zip (files/<sha[0..2]>/<name>).
- * Bytes missing from disk are skipped and counted.
- */
+/** Includes rows in Recently Deleted. Bytes missing from disk are skipped and counted. */
 export async function blobsForBackup(ctx: Ctx): Promise<{ blobs: BackupBlob[]; missing: number }> {
   const rows = await db(ctx).selectDistinct({ sha256: file.sha256, ext: file.ext }).from(file)
   const blobs: BackupBlob[] = []

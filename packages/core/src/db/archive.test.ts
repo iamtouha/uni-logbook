@@ -67,8 +67,6 @@ describe('backup zip', () => {
     expect(first.filesAdded).toBe(1)
     expect(readFileSync(storedPath(ctxB, stored))).toEqual(Buffer.from(bytes))
 
-    // The safety zip holds what was replaced (an empty database), and the
-    // next import replaces it.
     const before = await inspectBackup(safetyPath)
     expect(before.programs).toBe(0)
     discardInspection(before)

@@ -72,7 +72,6 @@ const windowColors = () =>
 // matching the installer's (electron-builder appId).
 if (process.platform === 'win32') app.setAppUserModelId('app.unilogbook.desktop')
 
-/** TRACKER_DB, else tracker.db in the chosen data folder; null before one is chosen. */
 function databasePath(): string | null {
   return resolveDbPath(process.env, process.platform, app.getPath('userData'))
 }

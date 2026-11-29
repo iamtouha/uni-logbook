@@ -38,9 +38,7 @@ export type IpcContext = {
   dbPath: string
   /** Electron userData: holds data-location.json. */
   configDir: string
-  /** TRACKER_DB is set, so the data folder cannot be changed in the app. */
   lockedByEnv: boolean
-  /** The data folder (the database's folder). */
   dataDir: string
   appVersion: string
   /** True when the IPC call comes from our own renderer page. */

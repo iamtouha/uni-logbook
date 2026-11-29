@@ -2,8 +2,6 @@
 //   manifest.json                   what it is and what it holds
 //   tracker.db                      a consistent copy (VACUUM INTO)
 //   files/<sha[0..2]>/<sha>[.ext]   stored bytes of every file row
-// They are only made when the user asks (and once before an import, as
-// before-import.zip, replaced each time).
 import { createWriteStream, mkdtempSync, renameSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -48,7 +46,6 @@ function tempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix))
 }
 
-/** Writes a backup zip of the open database and its stored files to `outPath`. */
 export async function exportArchive(
   tracker: Tracker,
   outPath: string,
@@ -115,7 +112,6 @@ async function readSmall(stream: Readable, limit: number): Promise<string> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
-/** A checked backup whose database waits in a temporary folder. */
 export type BackupInspection = {
   from: string
   fileName: string
@@ -126,11 +122,7 @@ export type BackupInspection = {
   files: number
 }
 
-/**
- * Checks a backup zip: its manifest, that every entry is one it may hold, and
- * its database. Nothing in the data folder changes. Call discardInspection
- * when done with the result.
- */
+/** Nothing in the data folder changes. Call discardInspection when done with the result. */
 export async function inspectBackup(from: string): Promise<BackupInspection> {
   const zip = await openZip(from)
   const tmp = tempDir('uni-import-')
@@ -202,10 +194,8 @@ export type ImportedBackup = {
 }
 
 /**
- * Replaces all data with an inspected backup:
- * 1. writes the current data to `safetyPath` (replacing what is there),
- * 2. adds the backup's stored files (existing bytes are kept, nothing removed),
- * 3. swaps in its database.
+ * The safety zip is written before anything changes, and stored files are
+ * added before the database swap, so a failure never leaves rows without bytes.
  * `tracker` is closed afterwards; use the returned one. A RestoreError
  * carries the reopened previous data.
  */

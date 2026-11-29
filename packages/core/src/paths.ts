@@ -25,7 +25,6 @@ export function appDataDir(
   return posix.join(env.XDG_CONFIG_HOME?.trim() || posix.join(home, '.config'), APP_DIR_NAME)
 }
 
-/** The data folder the user chose, or null before one is chosen. */
 export function readDataLocation(configDir: string): string | null {
   try {
     const raw = JSON.parse(readFileSync(join(configDir, LOCATION_FILE), 'utf8')) as {

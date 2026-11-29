@@ -1,11 +1,8 @@
-// The data folder (database, stored files, live calendar) is wherever the user
-// chose; the app asks before it opens anything until one is chosen.
 import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { dialog, type BrowserWindow } from 'electron'
 import { DB_FILE_NAME } from '@uni/core'
 
-/** Why the app cannot keep its data in `dir`, or null when it can. */
 export function folderProblem(dir: string): string | null {
   if (!isAbsolute(dir)) return 'Choose a folder by its full path.'
   try {
@@ -23,7 +20,6 @@ export function folderHasData(dir: string): boolean {
   return existsSync(join(dir, DB_FILE_NAME))
 }
 
-/** Folder dialog, repeated until the folder is usable. null = cancelled. */
 export async function pickDataFolder(win: BrowserWindow | null): Promise<string | null> {
   for (;;) {
     const options: Electron.OpenDialogOptions = {
@@ -40,7 +36,6 @@ export async function pickDataFolder(win: BrowserWindow | null): Promise<string 
   }
 }
 
-/** First launch (or no folder saved yet): explain, then ask. null = quit. */
 export async function askForDataFolder(): Promise<string | null> {
   const { response } = await dialog.showMessageBox({
     type: 'info',
