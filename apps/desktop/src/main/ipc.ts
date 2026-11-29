@@ -161,7 +161,6 @@ export function registerIpc(ctx: IpcContext): void {
     })
   }
 
-  /** Reads saved emails one by one; a file that fails does not stop the others. */
   async function readEmails(paths: string[], programId: string | null | undefined) {
     const c = ui()
     const out: EmailFileResult[] = []

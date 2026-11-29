@@ -22,7 +22,6 @@ import { getSetting, homeTimezone, putSetting } from './settings.ts'
 
 export type EmailDirection = (typeof EMAIL_DIRECTIONS)[number]
 
-/** Saved emails larger than this are refused before parsing. */
 export const MAX_EMAIL_BYTES = 25 * 1024 * 1024
 
 const MY_ADDRESSES = 'my_email_addresses'
@@ -135,7 +134,6 @@ function parseMsg(bytes: Uint8Array): unknown {
   }
 }
 
-/** Reads a saved email: .eml (RFC 822, from any mail app) or .msg (Outlook). */
 export async function parseEmail(bytes: Uint8Array, fileName: string): Promise<ParsedEmail> {
   if (bytes.byteLength > MAX_EMAIL_BYTES) throw new CoreError('This email file is too large')
   let raw: Record<string, unknown>
@@ -195,7 +193,6 @@ async function contactByEmail(ctx: Ctx, address: string) {
   return row ?? null
 }
 
-/** The live email whose Message-ID this email answers. */
 async function threadMatch(ctx: Ctx, ids: string[]) {
   if (ids.length === 0) return null
   const [row] = await db(ctx)
@@ -207,7 +204,6 @@ async function threadMatch(ctx: Ctx, ids: string[]) {
   return row ?? null
 }
 
-/** The contact's latest email still waiting for a reply, sent on or before `by`. */
 async function openEmailTo(ctx: Ctx, contactId: string, by: string): Promise<Outreach | null> {
   const [row] = await db(ctx)
     .select()
@@ -235,7 +231,6 @@ async function onlyProgram(ctx: Ctx, contactId: string): Promise<string | null> 
 export type EmailOptions = {
   /** Set when the caller knows, e.g. an MCP client reading the Sent folder. */
   direction?: EmailDirection | null
-  /** The program to log a sent email against. */
   programId?: string | null
 }
 
@@ -269,7 +264,6 @@ export async function proposeEmail(
   const fromMe = opts.direction === 'sent' || (!!from && mine.has(from))
 
   if (!fromMe) {
-    // A reply in the thread of a logged email, by Message-ID.
     const ids = [normId(e.inReplyTo), ...e.references.map(normId)].filter(present)
     const thread = await threadMatch(ctx, ids)
     if (thread) {
@@ -281,7 +275,6 @@ export async function proposeEmail(
         replyMessageId: messageId,
       }
     }
-    // A reply from a contact, matched by address.
     const sender = from ? await contactByEmail(ctx, from) : null
     if (sender || opts.direction === 'received') {
       const open = sender ? await openEmailTo(ctx, sender.id, day) : null
@@ -298,7 +291,6 @@ export async function proposeEmail(
     }
   }
 
-  // Sent by the user (known or assumed).
   const recipients = [...e.to, ...e.cc].filter((r) => r.address !== from && !mine.has(r.address))
   let target: { id: string; name: string } | null = null
   for (const r of recipients) {

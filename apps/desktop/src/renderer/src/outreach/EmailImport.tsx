@@ -79,7 +79,6 @@ export function useEmailImport(
   }
 }
 
-/** Wraps an area so saved emails dropped on it are read. */
 export function EmailDropArea({
   imp,
   className,
@@ -120,7 +119,6 @@ export function EmailDropArea({
   )
 }
 
-/** Notes about emails that were not opened in a sheet. */
 export function EmailImportNotice({ imp }: { imp: EmailImport }) {
   if (!imp.notice) return null
   return (
@@ -136,7 +134,6 @@ export function EmailImportNotice({ imp }: { imp: EmailImport }) {
   )
 }
 
-/** The sheet for the first email waiting in the queue. */
 export function EmailImportSheets({
   imp,
   today,

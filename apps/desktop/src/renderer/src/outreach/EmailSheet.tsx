@@ -38,7 +38,6 @@ export function EmailSheet({
   email?: OutreachView | null
   programId?: string | null
   contactId?: string | null
-  /** A sent email read from a saved email, to log. */
   draft?: EmailDraft | null
   /** A reply read from a saved email, recorded on `email`. */
   reply?: { repliedAt: string; replyMessageId: string | null } | null

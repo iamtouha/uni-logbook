@@ -127,7 +127,6 @@ import {
 } from '@uni/core/shared'
 import type { Channel } from './channels.ts'
 
-/** One saved email read by email:read / email:pick. */
 export type EmailFileResult =
   { fileName: string; proposal: EmailProposal } | { fileName: string; error: string }
 
@@ -380,7 +379,6 @@ export const contract = {
   ),
   /** Shows an open dialog for saved emails, then reads them like email:read. */
   'email:pick': ch<EmailFileResult[]>()(z.strictObject({ programId: Id.nullish() })),
-  /** Logs a sent email confirmed in the Log Email sheet. */
   'email:log': ch<Outreach>()(EmailLog),
 
   'recommenders:list': ch<RecommenderView[]>()(none),

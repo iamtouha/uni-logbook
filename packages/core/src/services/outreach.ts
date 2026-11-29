@@ -225,7 +225,6 @@ async function requireOutreach(ctx: Ctx, id: string): Promise<Outreach> {
   return row
 }
 
-/** The live email logged with this Message-ID, as the sent email or its reply. */
 export async function findByMessageId(
   ctx: Ctx,
   messageId: string,

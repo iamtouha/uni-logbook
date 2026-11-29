@@ -239,7 +239,6 @@ export type EmailDraft = {
   guessed: boolean
 }
 
-/** What a saved email would do to the outreach log. */
 export type EmailProposal =
   | { kind: 'sent'; draft: EmailDraft }
   | {

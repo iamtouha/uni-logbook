@@ -502,7 +502,6 @@ const outreachFields = {
   nextStep: optText(500),
   /** Message-ID header of the sent email; the same email is not logged twice. */
   messageId: optText(1000),
-  /** Message-ID header of the reply. */
   replyMessageId: optText(1000),
 }
 
@@ -537,10 +536,8 @@ export const ParsedEmail = z.strictObject({
 })
 export type ParsedEmail = z.infer<typeof ParsedEmail>
 
-/** Whether the user sent or received the email, when the caller knows. */
 export const EMAIL_DIRECTIONS = ['sent', 'received'] as const
 
-/** Logs a sent email from a draft the user confirmed. */
 export const EmailLog = z.strictObject({
   outreach: OutreachLog,
   /** The user's own From address, remembered so later emails are recognised as sent. */
