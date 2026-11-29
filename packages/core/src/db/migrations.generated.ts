@@ -14,4 +14,8 @@ export const migrations: readonly BundledMigration[] = [
     tag: '0002_big_storm',
     sql: 'ALTER TABLE `date_event` DROP COLUMN `timezone_assumed`;--> statement-breakpoint\nALTER TABLE `date_event` DROP COLUMN `verified`;--> statement-breakpoint\nALTER TABLE `field_value` DROP COLUMN `verified`;',
   },
+  {
+    tag: '0003_robust_morph',
+    sql: "ALTER TABLE `cv` ADD `theme` text DEFAULT '{}' NOT NULL;--> statement-breakpoint\nALTER TABLE `cv_section` ADD `side` integer DEFAULT false NOT NULL;--> statement-breakpoint\nALTER TABLE `cv_section` ADD `numbered` integer DEFAULT false NOT NULL;",
+  },
 ]

@@ -188,7 +188,7 @@ function Tailor({ variant, programId }: { variant: Cv; programId: string }) {
           note={
             lastExport
               ? `Attached ${lastExport.createdAt.slice(0, 10)}${lastExport.outdated ? ' · out of date' : ''}`
-              : undefined
+              : 'Design follows the master CV'
           }
         />
       </div>

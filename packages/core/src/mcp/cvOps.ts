@@ -116,8 +116,9 @@ export const CV_READ_OPS = {
         programId: c.programId,
         program: c.program ? `${c.program.university} — ${c.program.programName}` : null,
         variants: c.variants,
-        layout: c.layout,
-        paper: c.paper,
+        // A program CV prints with its master's design.
+        layout: c.baseId ? null : c.layout,
+        paper: c.baseId ? null : c.paper,
         updatedAt: c.updatedAt,
       })),
   }),
@@ -139,6 +140,7 @@ export const CV_READ_OPS = {
         programId: m.programId,
         layout: m.layout,
         paper: m.paper,
+        theme: m.theme,
         header: m.header,
         summary: { text: m.summary, state: m.summaryState },
         stale: m.stale,
@@ -147,6 +149,8 @@ export const CV_READ_OPS = {
           kind: s.kind,
           title: s.title,
           body: s.body,
+          side: s.side,
+          numbered: s.numbered,
           hidden: s.hidden,
           state: s.state,
           entries: s.entries.map((e) => ({
@@ -221,7 +225,7 @@ export const CV_READ_OPS = {
 export const CV_WRITE_OPS = {
   create_cv: write({
     description:
-      'Create a master CV. header: { fullName, headline, email, phone, location, links: [{ label, url }] }; summary is Markdown. starter: true adds empty Education, Experience and Skills sections.',
+      'Create a master CV. header: { fullName, headline, email, phone, location, links: [{ label, url }] }; summary is Markdown. starter: true adds empty Education, Experience and Skills sections. layout picks the design (designs: classic | compact | modern | sidebar | academic | scholar | minimal); theme (each key optional, null resets it to the design’s default): accent #rrggbb, font serif | book | sans | humanist, size 8–13 pt in 0.5 steps, spacing tight | normal | relaxed, margins narrow | normal | wide, dates right | left (a left column).',
     input: CvCreate,
     summary: async (_ctx, i) => `Create CV “${i.name}”`,
     run: async (ctx, i) => {
@@ -232,7 +236,7 @@ export const CV_WRITE_OPS = {
 
   update_cv: write({
     description:
-      'Change a CV’s name, layout (classic | compact) or paper (a4 | letter); for a master also header and summary. A program CV’s summary is changed with tailor_cv.',
+      'Change a CV’s name; for a master also header, summary, layout (the design; designs: classic | compact | modern | sidebar | academic | scholar | minimal), paper (a4 | letter) and theme (each key optional, null resets it to the design’s default): accent #rrggbb, font serif | book | sans | humanist, size 8–13 pt in 0.5 steps, spacing tight | normal | relaxed, margins narrow | normal | wide, dates right | left (a left column); theme keys given are merged into the current theme. A program CV always uses its master’s design and paper; its summary is changed with tailor_cv.',
     input: CvUpdate,
     summary: async (ctx, i) =>
       `Update CV ${await cvName(ctx, i.id)}: ${Object.keys(i.patch).join(', ')}`,
@@ -265,7 +269,7 @@ export const CV_WRITE_OPS = {
 
   add_cv_section: write({
     description:
-      'Add a section to a master CV. kind: entries (dated items, default), text (one Markdown body), profile_degrees or profile_tests (filled in from my profile).',
+      'Add a section to a master CV. kind: entries (dated items, default), text (one Markdown body), profile_degrees or profile_tests (filled in from my profile). side: true prints it in the side column of the sidebar design; numbered: true numbers its entries (e.g. publications).',
     input: CvSectionCreate,
     summary: async (ctx, i) => `Add section “${i.title}” to CV ${await cvName(ctx, i.cvId)}`,
     run: async (ctx, i) => {
@@ -276,7 +280,7 @@ export const CV_WRITE_OPS = {
 
   update_cv_section: write({
     description:
-      'Rename a master CV section, change its kind, or its Markdown body (text sections).',
+      'Rename a master CV section, change its kind, its Markdown body (text sections), side (side column of the sidebar design) or numbered (numbered entries).',
     input: CvSectionUpdate,
     summary: async (_ctx, i) => `Update CV section: ${Object.keys(i.patch).join(', ')}`,
     run: async (ctx, i) => {

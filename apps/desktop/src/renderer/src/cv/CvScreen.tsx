@@ -3,6 +3,8 @@
 // Program CVs are tailored from a master in each program's CV tab.
 import { useState, type ReactNode } from 'react'
 import {
+  CV_DESIGNS,
+  CV_LAYOUTS,
   CV_SECTION_KINDS,
   type CvDetail,
   type CvEntry,
@@ -23,7 +25,6 @@ import {
   ErrorText,
   FormRow,
   IconButton,
-  Segmented,
   Select,
   Sheet,
   TextInput,
@@ -31,9 +32,10 @@ import {
   ToolbarTitle,
 } from '../ui/controls.tsx'
 import { DraftInput, DraftTextArea, useDragList } from '../ui/edit.tsx'
-import { IconGrip, IconPlus, IconTrash } from '../ui/icons.tsx'
+import { IconBrush, IconGrip, IconPlus, IconTrash } from '../ui/icons.tsx'
 import { Markdown, MarkdownHint } from '../ui/Markdown.tsx'
 import { CvPreview } from './CvPreview.tsx'
+import { StyleInspector } from './StyleInspector.tsx'
 
 export const SECTION_KIND_LABELS: Record<CvSectionKind, string> = {
   entries: 'Entries',
@@ -43,6 +45,19 @@ export const SECTION_KIND_LABELS: Record<CvSectionKind, string> = {
 }
 
 const HEADER = 'header'
+const STYLE_OPEN_KEY = 'cv.styleOpen'
+
+function useStyleOpen(): [boolean, () => void] {
+  const [open, setOpen] = useState(() => localStorage.getItem(STYLE_OPEN_KEY) !== '0')
+  return [
+    open,
+    () =>
+      setOpen((o) => {
+        localStorage.setItem(STYLE_OPEN_KEY, o ? '0' : '1')
+        return !o
+      }),
+  ]
+}
 
 export function CvScreen({ id }: { id?: string }) {
   const nav = useNav()
@@ -54,6 +69,7 @@ export function CvScreen({ id }: { id?: string }) {
   const [sheet, setSheet] = useState<null | 'new' | 'duplicate' | 'delete' | 'section'>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string>(HEADER)
+  const [styleOpen, toggleStyle] = useStyleOpen()
 
   if (list.data && masters.length === 0) {
     return (
@@ -125,15 +141,27 @@ export function CvScreen({ id }: { id?: string }) {
         </label>
         {cv && (
           <>
-            <Segmented<CvLayout>
-              label="Layout"
-              value={cv.layout}
-              onChange={(layout) => run(mutate('cv:update', { id: cv.id, patch: { layout } }))}
-              options={[
-                { value: 'classic', label: 'Classic' },
-                { value: 'compact', label: 'Compact' },
-              ]}
-            />
+            <label className="no-drag flex items-center gap-1.5 text-xs text-ink-2">
+              Design
+              <Select
+                value={cv.layout}
+                onChange={(e) =>
+                  run(
+                    mutate('cv:update', {
+                      id: cv.id,
+                      patch: { layout: e.target.value as CvLayout },
+                    }),
+                  )
+                }
+                className="h-6 text-xs"
+              >
+                {CV_LAYOUTS.map((l) => (
+                  <option key={l} value={l}>
+                    {CV_DESIGNS[l].label}
+                  </option>
+                ))}
+              </Select>
+            </label>
             <Select
               aria-label="Paper size"
               value={cv.paper}
@@ -147,6 +175,14 @@ export function CvScreen({ id }: { id?: string }) {
               <option value="a4">A4</option>
               <option value="letter">US Letter</option>
             </Select>
+            <IconButton
+              label={styleOpen ? 'Hide style' : 'Show style'}
+              aria-pressed={styleOpen}
+              onClick={toggleStyle}
+              className={cx(styleOpen && 'bg-fill text-ink')}
+            >
+              <IconBrush size={15} />
+            </IconButton>
             <Button onClick={() => setSheet('duplicate')}>Duplicate…</Button>
             <IconButton label="Delete CV" onClick={() => setSheet('delete')}>
               <IconTrash size={15} />
@@ -185,7 +221,7 @@ export function CvScreen({ id }: { id?: string }) {
               <HeaderEditor detail={d} />
             )}
           </main>
-          <CvPreview model={model.data} />
+          <CvPreview model={model.data} above={styleOpen && <StyleInspector cv={cv} />} />
         </div>
       ) : (
         <p className="p-6 text-ink-3">{detail.error ?? list.error ?? 'Loading…'}</p>
@@ -491,6 +527,35 @@ function SectionEditor({
           <IconTrash size={15} />
         </IconButton>
       </div>
+
+      {(section.kind !== 'text' || model?.layout === 'sidebar') && (
+        <div className="flex items-center gap-5 border-b border-line-soft px-5 py-1.5">
+          {section.kind !== 'text' && (
+            <Checkbox
+              label="Number entries"
+              checked={section.numbered}
+              onChange={(e) =>
+                void mutate('cv:sectionUpdate', {
+                  id: section.id,
+                  patch: { numbered: e.target.checked },
+                })
+              }
+            />
+          )}
+          {model?.layout === 'sidebar' && (
+            <Checkbox
+              label="Show in side column"
+              checked={section.side}
+              onChange={(e) =>
+                void mutate('cv:sectionUpdate', {
+                  id: section.id,
+                  patch: { side: e.target.checked },
+                })
+              }
+            />
+          )}
+        </div>
+      )}
 
       <div className="flex flex-col gap-2 px-5 pt-2.5 pb-5">
         {section.kind === 'text' && (

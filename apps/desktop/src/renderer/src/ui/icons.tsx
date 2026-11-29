@@ -241,3 +241,9 @@ export const IconRestore = (p: P) => (
     <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />
   </Svg>
 )
+export const IconBrush = (p: P) => (
+  <Svg {...p}>
+    <path d="M19.5 3.5 10 13l1 1 9.5-9.5a.7.7 0 0 0 0-1 .7.7 0 0 0-1 0Z" />
+    <path d="M9.5 14.5c-2 0-3.5 1.5-3.5 3.5 0 1-.7 1.8-2 2 1 .7 2.2 1 3.5 1 2.5 0 4.5-2 4.5-4.5" />
+  </Svg>
+)

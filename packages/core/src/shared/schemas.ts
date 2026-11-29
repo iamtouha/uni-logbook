@@ -3,8 +3,12 @@
 import { z } from 'zod'
 import {
   CHECKLIST_STATUSES,
+  CV_DATE_POSITIONS,
+  CV_FONTS,
   CV_LAYOUTS,
+  CV_MARGINS,
   CV_SECTION_KINDS,
+  CV_SPACINGS,
   DATE_EVENT_KINDS,
   DEGREE_LEVELS,
   EXPENSE_STATUSES,
@@ -665,10 +669,30 @@ export const CvOverlay = z.strictObject({
 })
 export type CvOverlay = z.infer<typeof CvOverlay>
 
+/**
+ * A CV's choices on top of its design's defaults; a missing or null key means
+ * the design's default. Only enums, a number and a #rrggbb colour, so nothing
+ * free-form reaches the CSS.
+ */
+export const CvTheme = z.strictObject({
+  accent: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Use a #rrggbb colour')
+    .nullish(),
+  font: z.enum(CV_FONTS).nullish(),
+  /** Base font size in pt. */
+  size: z.number().min(8).max(13).multipleOf(0.5).nullish(),
+  spacing: z.enum(CV_SPACINGS).nullish(),
+  margins: z.enum(CV_MARGINS).nullish(),
+  dates: z.enum(CV_DATE_POSITIONS).nullish(),
+})
+export type CvTheme = z.infer<typeof CvTheme>
+
 const cvFields = {
   name: text(120).min(1, 'Name the CV'),
   layout: z.enum(CV_LAYOUTS),
   paper: z.enum(PAPER_SIZES),
+  theme: CvTheme,
   header: CvHeader,
   summary: Markdown(5000).nullish(),
 }
@@ -676,6 +700,7 @@ export const CvCreate = z.strictObject({
   ...cvFields,
   layout: cvFields.layout.optional(),
   paper: cvFields.paper.optional(),
+  theme: cvFields.theme.optional(),
   header: cvFields.header.optional(),
   /** Start with neutral Education, Experience and Skills sections. */
   starter: z.boolean().optional(),
@@ -697,11 +722,17 @@ const cvSectionFields = {
   title: text(120).min(1, 'Name the section'),
   kind: z.enum(CV_SECTION_KINDS),
   body: Markdown().nullish(),
+  /** In the Sidebar design, print in the side column. */
+  side: z.boolean(),
+  /** Number the entries (e.g. a publication list). */
+  numbered: z.boolean(),
 }
 export const CvSectionCreate = z.strictObject({
   cvId: Id,
   ...cvSectionFields,
   kind: cvSectionFields.kind.optional(),
+  side: cvSectionFields.side.optional(),
+  numbered: cvSectionFields.numbered.optional(),
 })
 export type CvSectionCreate = z.input<typeof CvSectionCreate>
 export const CvSectionUpdate = z.strictObject({
