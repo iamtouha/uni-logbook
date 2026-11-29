@@ -410,7 +410,6 @@ async function executePlan(
         programId,
         fieldId: f.fieldId!,
         value: f.value ?? null,
-        verified: false,
       })
       writes++
     }

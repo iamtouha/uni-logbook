@@ -144,8 +144,7 @@ export function CalendarScreen() {
         textColor: warning ? 'var(--color-danger-ink)' : 'var(--color-ink)',
         classNames: cx(
           'uni-event',
-          e.timezoneAssumed && 'is-tz-assumed',
-          e.unverified.length > 0 && 'is-unverified',
+          e.unverifiedReasons.length > 0 && 'is-unverified',
           warning && 'has-warning',
         ).split(' '),
       }
@@ -571,9 +570,7 @@ function Legend({ colorField, homeTz }: { colorField: FieldDefinition | null; ho
         </span>
       ))}
       <span className="flex-1" />
-      <span className="text-ink-3">
-        Times in {homeTz} · ~ estimated · dashed edge = time zone assumed · drag to reschedule
-      </span>
+      <span className="text-ink-3">Times in {homeTz} · ~ estimated · drag to reschedule</span>
     </div>
   )
 }

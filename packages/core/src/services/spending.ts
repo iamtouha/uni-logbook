@@ -124,7 +124,6 @@ async function syncPaymentDue(ctx: Ctx, x: Expense): Promise<void> {
       kind: 'payment_due',
       time: null,
       timezone: await homeTimezone(ctx),
-      verified: true,
       remindDaysBefore: PAYMENT_REMIND,
     })
     .returning()

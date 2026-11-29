@@ -123,18 +123,25 @@ describe('field values', () => {
       fieldId: gre.id,
       value: 'optional',
       sourceUrl: 'https://u.example/faq',
-      verified: true,
+      unverified: true,
     })
-    expect(v).toMatchObject({ verified: true, checkedAt: '2026-11-28' })
+    expect(v).toMatchObject({ unverified: true, checkedAt: null })
+    expect((await listPrograms(ctx))[0]?.unverified).toEqual(['gre'])
 
-    // Changing the value without re-verifying clears the verified flag.
+    // The flag stays until cleared by hand; clearing it records the check date.
     const changed = await setFieldValue(ctx, {
       programId: p.id,
       fieldId: gre.id,
       value: 'required',
     })
-    expect(changed.verified).toBe(false)
-    expect((await listPrograms(ctx))[0]?.unverified).toEqual(['gre'])
+    expect(changed.unverified).toBe(true)
+    const cleared = await setFieldValue(ctx, {
+      programId: p.id,
+      fieldId: gre.id,
+      value: 'required',
+      unverified: false,
+    })
+    expect(cleared).toMatchObject({ unverified: false, checkedAt: '2026-11-28' })
   })
 
   it('refuses to remove a select option that is in use', async () => {
@@ -236,7 +243,7 @@ describe('Phase 1 done-when scenario', () => {
     const bAfter = await getProgram(ctx, b.id)
     const bValues = Object.fromEntries(bAfter.fields.map((x) => [x.definition.key, x.value.value]))
     expect(bValues).toMatchObject({ gre: 'optional', lor_count: 4, tier: 'medium' })
-    expect(bAfter.fields.find((x) => x.definition.key === 'gre')?.value.verified).toBe(false)
+    expect(bAfter.fields.find((x) => x.definition.key === 'gre')?.value.unverified).toBe(false)
     // The document requirement adds its own item (Phase 4), the template its manual one.
     expect(bAfter.checklist.map((c) => c.title)).toEqual([
       'Research proposal',

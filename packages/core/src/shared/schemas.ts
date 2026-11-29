@@ -272,7 +272,7 @@ export const SetFieldValue = z.strictObject({
   /** null = the field is attached to the program but has no value yet. */
   value: z.unknown(),
   sourceUrl: HttpUrl.nullish(),
-  verified: z.boolean().optional(),
+  unverified: z.boolean().optional(),
   checkedAt: IsoDate.nullish(),
   isEstimated: z.boolean().optional(),
   note: optText(1000),
@@ -388,12 +388,12 @@ const dateEventFields = {
   /** Wall time in `timezone`; deadlines without one use 23:59. */
   time: WallTime.nullish(),
   timezone: Timezone,
-  timezoneAssumed: z.boolean(),
   /** Last day of a window (e.g. applications open Sep 1 – Dec 15). */
   endDate: IsoDate.nullish(),
   isEstimated: z.boolean(),
   sourceUrl: HttpUrl.nullish(),
-  verified: z.boolean(),
+  /** Marked "not verified" by hand; off by default. */
+  unverified: z.boolean(),
   note: optText(5000),
   remindDaysBefore: RemindDaysBefore,
 }
@@ -408,9 +408,8 @@ export const DateEventCreate = z
   .strictObject({
     ...dateEventFields,
     programId: Id,
-    timezoneAssumed: dateEventFields.timezoneAssumed.optional(),
     isEstimated: dateEventFields.isEstimated.optional(),
-    verified: dateEventFields.verified.optional(),
+    unverified: dateEventFields.unverified.optional(),
     remindDaysBefore: RemindDaysBefore.optional(),
   })
   .superRefine(endNotBeforeStart)
@@ -891,7 +890,7 @@ export const ColumnTarget = z.discriminatedUnion('kind', [
     kind: z.literal('date'),
     eventKind: z.enum(DATE_EVENT_KINDS),
     label: optText(100),
-    /** Fixed zone for the whole column; null = guess from the row's location (assumed). */
+    /** Fixed zone for the whole column; null = guess from the row's location. */
     timezone: Timezone.nullish(),
   }),
   /** Text added to the note of the row's event of this kind (or to the program notes). */
@@ -901,7 +900,7 @@ export const ColumnTarget = z.discriminatedUnion('kind', [
     key: FieldKey,
     /** Create the field on import when no field has this key. */
     create: NewFieldSpec.nullish(),
-    /** The column holds my own judgement (e.g. a tier), so values count as verified. */
+    /** The column holds my own judgement (e.g. a tier), so values are never marked not verified. */
     ownValue: z.boolean().optional(),
   }),
 ])

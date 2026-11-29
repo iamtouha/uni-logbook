@@ -64,14 +64,6 @@ function op<S extends z.ZodType>(o: WriteOp<S>): WriteOp<S> {
   return o
 }
 
-/**
- * Values an LLM writes count as verified only when it also gives the source:
- * `verified: true` without a `sourceUrl` is stored as unverified.
- */
-export function llmVerified(verified: boolean | undefined, sourceUrl: string | null | undefined) {
-  return verified === true && !!sourceUrl
-}
-
 async function today(ctx: Ctx): Promise<string> {
   return todayIn(await homeTimezone(ctx), ctx.clock)
 }
@@ -103,7 +95,7 @@ const FieldValueInput = z.strictObject({
   key: FieldKey,
   value: z.unknown().describe('JSON value matching the field type (see list_fields)'),
   sourceUrl: HttpUrl.nullish(),
-  verified: z.boolean().optional(),
+  unverified: z.boolean().optional().describe('Mark the value as not verified (default off)'),
   isEstimated: z.boolean().optional(),
   note: z.string().max(1000).nullish(),
 })
@@ -115,7 +107,7 @@ async function setValue(ctx: Ctx, programId: string, v: z.infer<typeof FieldValu
     fieldId: f.id,
     value: v.value ?? null,
     sourceUrl: v.sourceUrl ?? null,
-    verified: llmVerified(v.verified, v.sourceUrl),
+    unverified: v.unverified,
     isEstimated: v.isEstimated,
     note: v.note ?? null,
   })
@@ -127,11 +119,10 @@ const NewDate = z.strictObject({
   date: IsoDate,
   time: WallTime.nullish().describe('HH:mm in `timezone`; deadlines default to 23:59'),
   timezone: Timezone.describe('IANA zone where the date applies, e.g. America/New_York'),
-  timezoneAssumed: z.boolean().optional(),
   endDate: IsoDate.nullish(),
   isEstimated: z.boolean().optional(),
   sourceUrl: HttpUrl.nullish(),
-  verified: z.boolean().optional(),
+  unverified: z.boolean().optional().describe('Mark the date as not verified (default off)'),
   note: z.string().max(5000).nullish(),
 })
 
@@ -165,7 +156,7 @@ export const WRITE_OPS = {
   ...CV_WRITE_OPS,
   create_program: op({
     description:
-      'Create a program. Optionally stack templates (ids or names), set custom field values by key, and add dates — all in one change. Values are unverified unless you pass sourceUrl and verified: true.',
+      'Create a program. Optionally stack templates (ids or names), set custom field values by key, and add dates — all in one change. Pass unverified: true on a value or date to mark it as not verified.',
     input: ProgramCreate.extend({
       templates: z.array(z.string().min(1)).max(10).optional(),
       fieldValues: z.array(FieldValueInput).max(100).optional(),
@@ -184,13 +175,7 @@ export const WRITE_OPS = {
         for (const v of fieldValues ?? []) await setValue(ctx, p.id, v)
         const created = []
         for (const d of dates ?? []) {
-          created.push(
-            await createDateEvent(ctx, {
-              ...d,
-              programId: p.id,
-              verified: llmVerified(d.verified, d.sourceUrl),
-            }),
-          )
+          created.push(await createDateEvent(ctx, { ...d, programId: p.id }))
         }
         return { programId: p.id, dateIds: created.map((d) => d.id) }
       }),
@@ -215,7 +200,7 @@ export const WRITE_OPS = {
       `Set ${i.key} = ${JSON.stringify(i.value)} on ${await programName(ctx, i.programId)}`,
     run: async (ctx, { programId, ...v }) => {
       const row = await setValue(ctx, programId, v)
-      return { fieldValueId: row.id, verified: row.verified }
+      return { fieldValueId: row.id, unverified: row.unverified }
     },
   }),
 
@@ -277,13 +262,13 @@ export const WRITE_OPS = {
     summary: async (ctx, i) =>
       `Add ${i.label ?? i.kind.replaceAll('_', ' ')} ${i.date} (${i.timezone}) to ${await programName(ctx, i.programId)}`,
     run: async (ctx, i) => {
-      const e = await createDateEvent(ctx, { ...i, verified: llmVerified(i.verified, i.sourceUrl) })
+      const e = await createDateEvent(ctx, i)
       return { dateEventId: e.id }
     },
   }),
 
   update_date_event: op({
-    description: 'Change a date event (date, time, timezone, label, verified, …).',
+    description: 'Change a date event (date, time, timezone, label, unverified, …).',
     input: z.strictObject({ id: Id, patch: DateEventPatch }),
     summary: async (ctx, i) => {
       const [e] = await db(ctx).select().from(dateEvent).where(eq(dateEvent.id, i.id))
@@ -291,10 +276,6 @@ export const WRITE_OPS = {
       return `Update ${e.label ?? e.kind.replaceAll('_', ' ')} (${e.date}): ${Object.keys(i.patch).join(', ')}`
     },
     run: async (ctx, { id, patch }) => {
-      if (patch.verified === true) {
-        const [e] = await db(ctx).select().from(dateEvent).where(eq(dateEvent.id, id))
-        patch = { ...patch, verified: llmVerified(true, patch.sourceUrl ?? e?.sourceUrl) }
-      }
       const e = await updateDateEvent(ctx, { id, patch })
       return { dateEventId: e.id }
     },

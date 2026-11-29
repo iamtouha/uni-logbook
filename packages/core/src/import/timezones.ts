@@ -1,7 +1,7 @@
 // Time zone guesses for imported dates. A spreadsheet deadline rarely says
 // which zone it is in, so the importer guesses from the place named in the
-// row and marks the event timezone_assumed = true. This is plain geography
-// (where a country, state or city is), not a rule about any program.
+// row. This is plain geography (where a country, state or city is), not a
+// rule about any program.
 // Web-safe: no Node imports.
 
 export type TimezoneGuess = {

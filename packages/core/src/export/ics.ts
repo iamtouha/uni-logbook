@@ -50,8 +50,8 @@ function dateValue(date: string): string {
 function description(e: EventView, m: Moment | null): string {
   const lines = [programName(e)]
   if (m && !m.allDay) lines.push(`Local time: ${formatLocal(m)} (${m.local.timezone})`)
-  if (e.unverified.length)
-    lines.push(`Unverified: ${e.unverified.map((r) => UNVERIFIED_LABELS[r]).join(', ')}`)
+  if (e.unverifiedReasons.length)
+    lines.push(`Unverified: ${e.unverifiedReasons.map((r) => UNVERIFIED_LABELS[r]).join(', ')}`)
   if (e.note) lines.push('', e.note)
   if (e.sourceUrl) lines.push('', `Source: ${e.sourceUrl}`)
   return lines.filter((l, i) => l !== '' || i > 0).join('\n')

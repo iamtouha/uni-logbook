@@ -114,7 +114,7 @@ All tables have `id` (uuid), `created_at`, `updated_at` and `deleted_at` (soft d
 
 **field_value**
 - `program_id`, `field_id`, `value` (JSON, validated against the field type by zod in `core`)
-- `source_url`, `verified` (bool), `checked_at`, `is_estimated` (bool), `note`
+- `source_url`, `unverified` (bool, set by hand, default off), `checked_at`, `is_estimated` (bool), `note`
 
 **requirement_template**: a saved, reusable requirement setup. I make templates myself; none are built in for any country or degree.
 - Contents (`items` JSON):
@@ -142,9 +142,9 @@ I can add fields at any time, add a one-off field to a single program, and turn 
 **date_event**
 - `program_id?`, `contact_id?`, `outreach_id?`, `letter_request_id?`
 - `kind`: `application_opens | priority_deadline | funding_deadline | final_deadline | scholarship_deadline | lor_deadline | document_deadline | interview | test_date | decision_expected | offer_response | follow_up | custom`, plus `label`
-- `date` (date), `time?` (default 23:59 for deadlines), `timezone` (IANA, e.g. `America/New_York`; `timezone_assumed` bool when guessed)
+- `date` (date), `time?` (default 23:59 for deadlines), `timezone` (IANA, e.g. `America/New_York`)
 - `end_date?`: for windows such as "applications open Sep 1 – Dec 15", stored as one span
-- `is_estimated` (bool; e.g. inferred from last year), `source_url`, `verified`, `note`
+- `is_estimated` (bool; e.g. inferred from last year), `source_url`, `unverified` (bool, set by hand, default off), `note`
 - `remind_days_before` (JSON, default `[14, 7, 2, 0]`)
 
 Follow-ups and letter reminders are generated automatically as `date_event` rows when an outreach or letter request is saved. Editing the source record updates the event.
@@ -173,7 +173,7 @@ Key/value rows: follow-up days (10), notifications on/off, MCP write access (off
 - **Tags**: a field with `show_as_tag` renders as `key:value` (one chip per value for `multi_select`); empty values render no chip.
 - **Time**: all date math goes through `core/dates.ts`. A deadline's moment is `date + time` in its `timezone`, converted to the home time zone for display. Countdowns handle DST changes.
 - **Next deadline** for a program: the earliest upcoming event whose kind ends in `_deadline`.
-- **Unverified**: a field value or date event without `verified`, or with `is_estimated` or `timezone_assumed`. Shown as a badge everywhere.
+- **Unverified**: a field value or date event marked `unverified` by hand (UI or MCP), or with `is_estimated`. Nothing is marked by default. Shown as a badge everywhere.
 - **Eligibility check**: a `test_requirement` is compared with `my_profile` (overall, minimum band, per-band minimums, and score expiry vs the deadline). The result is meets / doesn't meet / check manually.
 - **Missing letters**: fewer letters in `submitted`/`confirmed` than the program's LOR-count field, 14 days before the earliest deadline, is a warning.
 
@@ -241,7 +241,7 @@ Each tool has a zod input schema, and each returns compact JSON plus a one-line 
 **Write** (gated by the MCP write-access setting; every call goes to `change_log` with `actor = mcp`)
 - `create_program({...built-ins, template?, field_values?, dates?})`
 - `update_program(id, patch)`
-- `set_field_value(program_id, field_key, value, source_url?, verified?, note?)`
+- `set_field_value(program_id, field_key, value, source_url?, unverified?, note?)`
 - `define_field({key, label, type, group, applies_to?, show_as_tag?})`
 - `apply_templates(program_id, template_ids[])`: returns the preview first; a second call with `confirm: true` applies it
 - `save_template_from_program(program_id, {name, include_values?, include_dates?})`
@@ -265,12 +265,12 @@ Delete tools (from Phase 8) only soft-delete: the item goes to Recently Deleted,
 - `draft_professor_email(program_id, contact_id)`: pulls the contact's research fit and my profile
 - `compare_programs(ids[])`
 - `weekly_review`: what's due, what's stale, and what needs verifying
-- `extract_program_from_text(text)`: turns pasted page text into a `create_program` call, with source URLs and `verified = false`
+- `extract_program_from_text(text)`: turns pasted page text into a `create_program` call, with source URLs
 
 ### Safety
 - Write modes: **off** (read-only), **ask** (default; writes wait in a "pending changes" list in the app until I approve them), and **on**.
 - Every MCP write is reversible from Settings → MCP activity.
-- Values an LLM writes default to `verified = false` unless the call passes a `source_url` and `verified: true`.
+- Values an LLM writes are not marked unverified unless the call passes `unverified: true`.
 - The server never touches files outside the DB and backups folder. It has no network access.
 
 ### Client config (shown in Settings with a copy button)
@@ -298,10 +298,10 @@ This works for Claude Desktop (`claude_desktop_config.json`), and for Claude Cod
   - QS 2027 → a `ranking` row (QS, 2027), with `rank_min` parsed and `=` stripped.
   - Professor and Lab hyperlinks → `contact.profile_url` and `contact.lab_url`.
   - Funding route: the leading keyword maps to `funding_model`; the full text goes to `funding_notes`.
-  - GRE → custom field `gre` (policy). "verified" → `verified = true`; "confirm" or "Not confirmed" → unverified.
+  - GRE → custom field `gre` (policy). "confirm", "Not confirmed" or "?" → `unverified = true`; anything else is left unmarked.
   - No. of LORs → custom field `lor_count` (count), with the same verified logic.
-  - Fall deadline → `date_event` `final_deadline`, with the time zone guessed from the university's state or country and `timezone_assumed = true`. Summer text and the deadline note → the event `note`.
-  - Tier → custom `select` field `tier` with `show_as_tag = true` (created on import if missing), one option per distinct spreadsheet value. The column is marked "my own values", so tier values count as verified.
+  - Fall deadline → `date_event` `final_deadline`, with the time zone guessed from the university's state or country. Summer text and the deadline note → the event `note`.
+  - Tier → custom `select` field `tier` with `show_as_tag = true` (created on import if missing), one option per distinct spreadsheet value. The column is marked "my own values", so tier values are never marked unverified.
   - Status → `stage` ("Not started" → researching). Degree → `degree`, with `degree_level` guessed from it (PhD → doctoral).
   - The program name is derived when no column holds it: "PhD" + "Civil Engineering" → "PhD in Civil Engineering".
   - Rows already in the tracker (same university, department and program name) are skipped by default.
@@ -365,7 +365,7 @@ Each phase is one or two Claude Code sessions. At the end of each phase: run the
   - The MCP Inspector (`npx @modelcontextprotocol/inspector`) lists all tools and they pass their tests.
   - In Claude Desktop, "what's due in the next 14 days?" answers from my data.
   - "add Prof. X at Y as a contact and log that I emailed him today" lands in the app, and I can undo it.
-- *Status (28 Nov 2026):* built; the Claude Desktop check is still to do by hand. Core: `mcp/reads.ts` and `mcp/writes.ts` (24 tools: the read and write tools above plus `get_change_status`; inputs are camelCase core fields), `mcp/gate.ts` (write modes; every request is a `pending_change` row whose id is the `change_log.batch_id` of the rows it wrote), `services/history.ts` (undo puts each row back to its `before`, newest first, and refuses if the row changed again later; undo is itself logged). `write()` is re-entrant, so composite tools commit as one. Chained writes in `ask` mode create inline: `log_outreach` takes `contact`, `add_letter_request` takes `recommender`, `create_program` takes `templates`, `fieldValues` and `dates`. LLM values are stored unverified unless `verified: true` comes with a `sourceUrl`. Server: `apps/mcp` (bundled by esbuild to `dist/index.js`; `npm run mcp:build`, `npm run mcp:inspect`). App: MCP screen (write access, approvals, activity by session with undo, config snippets), History tab on programs, `PRAGMA data_version` polled every 2 s, and a notification when a change waits for approval. Each UI IPC call is one undo batch.
+- *Status (28 Nov 2026):* built; the Claude Desktop check is still to do by hand. Core: `mcp/reads.ts` and `mcp/writes.ts` (24 tools: the read and write tools above plus `get_change_status`; inputs are camelCase core fields), `mcp/gate.ts` (write modes; every request is a `pending_change` row whose id is the `change_log.batch_id` of the rows it wrote), `services/history.ts` (undo puts each row back to its `before`, newest first, and refuses if the row changed again later; undo is itself logged). `write()` is re-entrant, so composite tools commit as one. Chained writes in `ask` mode create inline: `log_outreach` takes `contact`, `add_letter_request` takes `recommender`, `create_program` takes `templates`, `fieldValues` and `dates`. Values are not marked unverified unless the call passes `unverified: true` (changed 29 Nov 2026; before, LLM values were unverified unless they came with a `sourceUrl`). Server: `apps/mcp` (bundled by esbuild to `dist/index.js`; `npm run mcp:build`, `npm run mcp:inspect`). App: MCP screen (write access, approvals, activity by session with undo, config snippets), History tab on programs, `PRAGMA data_version` polled every 2 s, and a notification when a change waits for approval. Each UI IPC call is one undo batch.
 
 **Phase 6 — Packaging, polish and Windows**
 - `electron-builder` `.dmg`; optional `ELECTRON_RUN_AS_NODE` MCP config; launch at login.

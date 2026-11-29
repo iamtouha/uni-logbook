@@ -212,7 +212,7 @@ function TargetEditor({
       const own = (
         <Checkbox
           label="My own values"
-          title="Count these values as verified (e.g. a tier you assign yourself)"
+          title="Never mark these values as not verified (e.g. a tier you assign yourself)"
           checked={target.ownValue === true}
           onChange={(e) => onChange({ ...target, ownValue: e.target.checked || undefined })}
         />

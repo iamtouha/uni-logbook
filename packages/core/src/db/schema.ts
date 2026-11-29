@@ -250,7 +250,8 @@ export const fieldValue = sqliteTable(
     /** NULL = the field is attached to the program but has no value yet. */
     value: text('value', { mode: 'json' }).$type<unknown>(),
     sourceUrl: text('source_url'),
-    verified: bool('verified'),
+    /** Set by hand (UI or MCP); off by default. */
+    unverified: bool('unverified'),
     checkedAt: text('checked_at'),
     isEstimated: bool('is_estimated'),
     note: text('note'),
@@ -487,11 +488,11 @@ export const dateEvent = sqliteTable(
     date: text('date').notNull(),
     time: text('time'),
     timezone: text('timezone').notNull(),
-    timezoneAssumed: bool('timezone_assumed'),
     endDate: text('end_date'),
     isEstimated: bool('is_estimated'),
     sourceUrl: text('source_url'),
-    verified: bool('verified'),
+    /** Set by hand (UI or MCP); off by default. */
+    unverified: bool('unverified'),
     note: text('note'),
     remindDaysBefore: text('remind_days_before', { mode: 'json' })
       .$type<number[]>()

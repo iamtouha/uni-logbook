@@ -24,7 +24,6 @@ export const DATE_KIND_LABELS: Record<DateEventKind, string> = {
 export const UNVERIFIED_LABELS: Record<UnverifiedReason, string> = {
   not_verified: 'Not verified',
   estimated: 'Estimated',
-  timezone_assumed: 'Time zone assumed',
 }
 
 /** "Final deadline", or the event's own label when it has one. */

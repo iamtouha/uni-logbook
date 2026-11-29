@@ -110,7 +110,7 @@ function NextDeadline({ data }: { data: ProgramDates }) {
           <span className="text-[17px] font-semibold tabular-nums">
             {countdownText(n.countdown)}
           </span>
-          <UnverifiedBadge reasons={n.unverified} />
+          <UnverifiedBadge reasons={n.unverifiedReasons} />
         </div>
       )}
     </div>
@@ -154,7 +154,7 @@ function DateRow({ e, onEdit }: { e: EventView; onEdit: () => void }) {
             : countdownText(e.countdown)}
       </span>
       <span className="flex w-40 shrink-0 flex-wrap justify-end gap-1">
-        <UnverifiedBadge reasons={e.unverified} all />
+        <UnverifiedBadge reasons={e.unverifiedReasons} all />
       </span>
     </button>
   )
@@ -187,8 +187,7 @@ function DateSheet({
   const [time, setTime] = useState(event?.time ?? '')
   const [endDate, setEndDate] = useState(event?.endDate ?? '')
   const [timezone, setTimezone] = useState(event?.timezone ?? fallbackZone)
-  const [assumed, setAssumed] = useState(event?.timezoneAssumed ?? false)
-  const [verified, setVerified] = useState(event?.verified ?? false)
+  const [unverified, setUnverified] = useState(event?.unverified ?? false)
   const [estimated, setEstimated] = useState(event?.isEstimated ?? false)
   const [sourceUrl, setSourceUrl] = useState(event?.sourceUrl ?? '')
   const [note, setNote] = useState(event?.note ?? '')
@@ -220,8 +219,7 @@ function DateSheet({
       time: time || null,
       endDate: endDate || null,
       timezone: timezone.trim(),
-      timezoneAssumed: assumed,
-      verified,
+      unverified,
       isEstimated: estimated,
       sourceUrl: sourceUrl.trim() || null,
       note: note.trim() || null,
@@ -344,11 +342,6 @@ function DateSheet({
                 <option key={z} value={z} />
               ))}
             </datalist>
-            <Checkbox
-              label="Time zone is a guess"
-              checked={assumed}
-              onChange={(e) => setAssumed(e.target.checked)}
-            />
           </FormRow>
           <FormRow label="In my time">
             {preview ? (
@@ -372,10 +365,10 @@ function DateSheet({
           <FormRow label="Checked">
             <span className="flex flex-col gap-1">
               <Checkbox
-                label="Verified"
-                hint="Checked against the official page"
-                checked={verified}
-                onChange={(e) => setVerified(e.target.checked)}
+                label="Not verified"
+                hint="Still to check against the official page"
+                checked={unverified}
+                onChange={(e) => setUnverified(e.target.checked)}
               />
               <Checkbox
                 label="Estimated"

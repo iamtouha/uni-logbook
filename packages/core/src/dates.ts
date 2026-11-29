@@ -298,15 +298,14 @@ export function countdownText(c: Countdown): string {
   return c.overdue ? `${countdownSpan(c)} ago` : `in ${countdownSpan(c)}`
 }
 
-export type VerifyInput = { verified: boolean; isEstimated: boolean; timezoneAssumed: boolean }
-export type UnverifiedReason = 'not_verified' | 'estimated' | 'timezone_assumed'
+export type VerifyInput = { unverified: boolean; isEstimated: boolean }
+export type UnverifiedReason = 'not_verified' | 'estimated'
 
-/** Why a date event counts as unverified; empty = verified. */
+/** Why a date event counts as unverified (both flags are set by hand); empty = verified. */
 export function unverifiedReasons(e: VerifyInput): UnverifiedReason[] {
   const out: UnverifiedReason[] = []
-  if (!e.verified) out.push('not_verified')
+  if (e.unverified) out.push('not_verified')
   if (e.isEstimated) out.push('estimated')
-  if (e.timezoneAssumed) out.push('timezone_assumed')
   return out
 }
 

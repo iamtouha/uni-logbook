@@ -164,7 +164,6 @@ async function syncReminder(ctx: Ctx, r: LetterRequest, name?: string): Promise<
       kind: 'follow_up',
       time: null,
       timezone: await homeTimezone(ctx),
-      verified: true,
       remindDaysBefore: LETTER_REMIND,
     })
     .returning()

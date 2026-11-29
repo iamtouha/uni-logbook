@@ -57,7 +57,7 @@ export type ProgramListItem = Program & {
   rankings: Ranking[]
   /** Custom field values by field key (null = attached but empty). */
   values: Record<string, unknown>
-  /** Field values that are not verified, estimated, or both. */
+  /** Field values marked not verified, estimated, or both. */
   unverified: string[]
   /** `key:value` chips from fields marked show_as_tag. */
   fieldTags: string[]
@@ -137,7 +137,7 @@ export type EventView = DateEvent & {
   start: Moment
   /** Window close (end_date, 23:59 in the event's zone); null when there is no end date. */
   end: Moment | null
-  unverified: UnverifiedReason[]
+  unverifiedReasons: UnverifiedReason[]
   /** From the time of the query to the start, and to the end of a window. */
   countdown: Countdown
   endCountdown: Countdown | null
@@ -186,7 +186,7 @@ export type Dashboard = {
   tagField: string | null
   tagCounts: { value: string; label: string; count: number }[]
   unverified: {
-    /** Upcoming date events that are unverified, estimated or have an assumed zone. */
+    /** Upcoming date events marked not verified or estimated. */
     dates: EventView[]
     /** Programs with unverified or estimated requirement values. */
     fields: { programId: string; university: string; programName: string; labels: string[] }[]
@@ -350,7 +350,7 @@ export type Digest = {
   overduePayments: ExpenseView[]
   overdueFollowUps: OutreachView[]
   missingLetters: MissingLetters[]
-  /** Upcoming dates still unverified, estimated or with an assumed zone. */
+  /** Upcoming dates marked not verified or estimated. */
   unverifiedDates: number
   /** MCP changes waiting for my approval. */
   pendingChanges: number

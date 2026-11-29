@@ -59,7 +59,7 @@ Nothing is built in for a country or degree: requirements come only from your fi
 ### Track programs
 
 - **Programs**: a table of every program, with a column picker, sorting, filters on any field, inline edit, and saved views. Add one with **New Program**, or import a spreadsheet.
-- **Program detail**: tabs for overview, requirements, dates, people, letters, checklist, spending, CV, files and history. Each requirement value can carry a source link and a verified mark.
+- **Program detail**: tabs for overview, requirements, dates, people, letters, checklist, spending, CV, files and history. Each requirement value and date can carry a source link and a "not verified" mark you set by hand (off by default).
 - **Dates**: deadlines, application windows, interviews and other dates, each stored in the university's time zone.
 - **Calendar**: month, week and list views, with filters. Drag an event to move it. Export an `.ics` file, or turn on the live calendar file (**Database → Reminders**) and subscribe to it from your calendar app.
 - **Dashboard** and **Today**: what is due soon, overdue follow-ups, missing letters and unverified values.
@@ -144,7 +144,7 @@ The **Write access** switch at the top of the MCP screen controls what clients m
 | Ask (default) | Each change waits under **Waiting for Approval** until you approve or reject it. |
 | On            | Clients change data directly.                                                    |
 
-Every MCP change is listed under **Recent Activity**, grouped by session. Undo one change, or every change in a session. Values a client writes are marked unverified unless it gives a source link. Delete tools only move items to Recently Deleted.
+Every MCP change is listed under **Recent Activity**, grouped by session. Undo one change, or every change in a session. A client can mark values and dates as not verified; they are not marked by default. Delete tools only move items to Recently Deleted.
 
 ### What Claude can do
 

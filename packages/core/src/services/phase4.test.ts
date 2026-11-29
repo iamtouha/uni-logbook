@@ -42,7 +42,6 @@ it('creates a follow-up after the follow-up days, moves it with the email and cl
     programId: p.id,
     contactId: c.id,
     timezone: 'Asia/Dhaka',
-    verified: true,
   })
 
   // Moving the sent date moves the follow-up with it.

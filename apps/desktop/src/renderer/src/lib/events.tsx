@@ -58,9 +58,9 @@ export const URGENCY_COLORS: Record<Urgency, string> = {
   later: '#a1a1a6',
 }
 
-/** Verified, or why not: one badge for all reasons, or one per reason with `all`. */
+/** Why a date is unverified: one badge for all reasons, or one per reason with `all`. */
 export function UnverifiedBadge({ reasons, all }: { reasons: UnverifiedReason[]; all?: boolean }) {
-  if (reasons.length === 0) return <Badge tone="green">Verified</Badge>
+  if (reasons.length === 0) return null
   if (all) {
     return (
       <>

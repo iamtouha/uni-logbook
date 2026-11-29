@@ -213,7 +213,7 @@ function toView(
     ...e,
     start,
     end,
-    unverified: unverifiedReasons(e),
+    unverifiedReasons: unverifiedReasons(e),
     countdown: countdown(new Date(start.instant), at, homeTz),
     endCountdown: end ? countdown(new Date(end.instant), at, homeTz) : null,
     daysLeft: daysBetweenDates(today, start.home.date),
@@ -351,7 +351,7 @@ export async function dashboard(ctx: Ctx, raw: unknown = {}): Promise<Dashboard>
   const unverifiedDates = views.filter(
     (v) =>
       v.program &&
-      v.unverified.length > 0 &&
+      v.unverifiedReasons.length > 0 &&
       (v.start.instant >= nowIso || (v.end !== null && v.end.instant >= nowIso)),
   )
   const labels = new Map<string, string>()
