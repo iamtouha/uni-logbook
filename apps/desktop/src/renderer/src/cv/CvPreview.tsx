@@ -1,13 +1,22 @@
 // Live CV preview: the same HTML the PDF is printed from, in a sandboxed
 // frame (no scripts), scaled to the panel's width.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CV_DESIGNS, renderCvHtml, type CvModel } from '@uni/core/shared'
 
 /** CSS px of the paper width at 96 dpi. */
 const PAGE_PX = { a4: 794, letter: 816 } as const
 const PAGE_H = { a4: 1123, letter: 1056 } as const
 
-export function CvPreview({ model, note }: { model: CvModel | undefined; note?: string }) {
+export function CvPreview({
+  model,
+  note,
+  above,
+}: {
+  model: CvModel | undefined
+  note?: string
+  /** Shown above the preview in the same column (the master's Style panel). */
+  above?: ReactNode
+}) {
   const html = useMemo(() => (model ? renderCvHtml(model) : ''), [model])
   const box = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -36,6 +45,7 @@ export function CvPreview({ model, note }: { model: CvModel | undefined; note?: 
       aria-label="Preview"
       className="flex w-[420px] shrink-0 flex-col border-l border-line bg-surface-3"
     >
+      {above}
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-line px-3 text-[11px] text-ink-3">
         <span className="font-semibold text-ink-2">Preview</span>
         <span>

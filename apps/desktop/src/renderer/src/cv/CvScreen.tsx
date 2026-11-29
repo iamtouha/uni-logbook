@@ -221,8 +221,7 @@ export function CvScreen({ id }: { id?: string }) {
               <HeaderEditor detail={d} />
             )}
           </main>
-          {styleOpen && <StyleInspector cv={cv} />}
-          <CvPreview model={model.data} />
+          <CvPreview model={model.data} above={styleOpen && <StyleInspector cv={cv} />} />
         </div>
       ) : (
         <p className="p-6 text-ink-3">{detail.error ?? list.error ?? 'Loading…'}</p>

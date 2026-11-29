@@ -35,18 +35,13 @@ export function StyleInspector({ cv }: { cv: Cv }) {
   const def = (same: boolean) => (same ? ' (default)' : '')
 
   return (
-    <aside
-      aria-label="Style"
-      className="flex w-[244px] shrink-0 flex-col overflow-auto border-l border-line bg-surface-2"
-    >
-      <div className="flex h-8 shrink-0 items-center border-b border-line px-3 text-[11px] font-semibold text-ink-2">
-        Style
+    <section aria-label="Style" className="shrink-0 border-b border-line bg-surface-2">
+      <div className="flex h-8 items-center gap-2 border-b border-line px-3 text-[11px]">
+        <span className="font-semibold text-ink-2">Style</span>
+        <span className="truncate text-ink-3">{design.description}</span>
       </div>
-      <div className="flex flex-col gap-3 p-3 text-xs">
-        <p className="m-0 text-ink-3">
-          <span className="font-medium text-ink-2">{design.label}:</span> {design.description}
-        </p>
-        <Knob label="Accent" onReset={reset('accent')}>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 p-3 text-xs">
+        <Knob label="Accent" onReset={reset('accent')} wide>
           <AccentPicker value={t.accent} onChange={(accent) => set({ accent })} />
         </Knob>
         <Knob label="Font" onReset={reset('font')}>
@@ -119,7 +114,7 @@ export function StyleInspector({ cv }: { cv: Cv }) {
         {anyOwn && (
           <Button
             size="sm"
-            className="self-start"
+            className="col-span-2 justify-self-start"
             onClick={() =>
               set({
                 accent: null,
@@ -134,23 +129,30 @@ export function StyleInspector({ cv }: { cv: Cv }) {
             Reset to {design.label}
           </Button>
         )}
-        {error && <ErrorText>{error}</ErrorText>}
+        {error && (
+          <div className="col-span-2">
+            <ErrorText>{error}</ErrorText>
+          </div>
+        )}
       </div>
-    </aside>
+    </section>
   )
 }
 
 function Knob({
   label,
   onReset,
+  wide,
   children,
 }: {
   label: string
   onReset?: () => void
+  /** Spans both columns. */
+  wide?: boolean
   children: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className={cx('flex min-w-0 flex-col gap-1', wide && 'col-span-2')}>
       <div className="flex h-4 items-center gap-1 text-ink-2">
         <span className="flex-1">{label}</span>
         {onReset && (
