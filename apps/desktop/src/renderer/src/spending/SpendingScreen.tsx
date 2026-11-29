@@ -82,6 +82,7 @@ export function SpendingScreen({ add }: { add?: boolean }) {
         ) : (
           <ExpenseTable
             rows={rows}
+            resetKey={filter}
             homeCurrency={s?.homeCurrency ?? null}
             showProgram
             selectedId={selected}

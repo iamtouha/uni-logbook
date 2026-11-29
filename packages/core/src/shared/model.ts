@@ -310,7 +310,12 @@ export type McpActivity = PendingChange & {
   changes: number
   /** Rows not yet undone. */
   live: number
+  undoable: boolean
 }
+
+export type Page<T> = { items: T[]; total: number }
+
+export type PageQuery = { limit?: number; offset?: number }
 
 export type ApproveResult =
   | { status: 'applied'; id: string; result: unknown }

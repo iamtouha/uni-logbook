@@ -12,7 +12,7 @@ import { mutate, useQuery } from '../lib/api.ts'
 import { useNav } from '../lib/nav.tsx'
 import { ReplyBadge, formatDay, programLabel, relativeDays } from '../lib/people.tsx'
 import { Button, Empty, Segmented, Select, Toolbar, ToolbarTitle, cx } from '../ui/controls.tsx'
-import { ListTable, type Column } from '../ui/table.tsx'
+import { ListTable, Pager, usePaged, type Column } from '../ui/table.tsx'
 import {
   EmailDropArea,
   EmailImportNotice,
@@ -53,6 +53,7 @@ export function OutreachScreen({ outreachId }: { outreachId?: string }) {
         ? d.items.filter((o) => o.overdue)
         : d.items.filter((o) => o.replyStatus === filter)
   const current = d?.items.find((o) => o.id === selected) ?? null
+  const page = usePaged(rows, { resetKey: filter })
 
   const columns: Column<OutreachView>[] = [
     { id: 'sent', label: 'Sent', width: 78, render: (o) => formatDay(o.sentAt, true) },
@@ -131,31 +132,34 @@ export function OutreachScreen({ outreachId }: { outreachId?: string }) {
         <p className="p-6 text-ink-3">{q.error ?? 'Loading…'}</p>
       ) : (
         <div className="flex min-h-0 flex-1">
-          <EmailDropArea imp={imp} className="min-w-0 flex-1 overflow-auto">
-            {d.items.length === 0 ? (
-              <Empty title="No emails yet">
-                Log each email you send to a professor or admissions office. A follow-up date is
-                added automatically and cleared when they reply. To log a saved email, drop its .eml
-                or .msg file here.
-                <div className="mt-3">
-                  <Button variant="primary" onClick={() => setSheet('log')}>
-                    Log Email…
-                  </Button>
-                </div>
-              </Empty>
-            ) : rows.length === 0 ? (
-              <Empty title="No emails match this filter" />
-            ) : (
-              <ListTable
-                label="Emails"
-                columns={columns}
-                rows={rows}
-                selectedId={selected}
-                onSelect={(o) => setSelected(o.id)}
-                onOpen={(o) => setSheet(o)}
-              />
-            )}
-          </EmailDropArea>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <EmailDropArea imp={imp} className="min-h-0 flex-1 overflow-auto">
+              {d.items.length === 0 ? (
+                <Empty title="No emails yet">
+                  Log each email you send to a professor or admissions office. A follow-up date is
+                  added automatically and cleared when they reply. To log a saved email, drop its
+                  .eml or .msg file here.
+                  <div className="mt-3">
+                    <Button variant="primary" onClick={() => setSheet('log')}>
+                      Log Email…
+                    </Button>
+                  </div>
+                </Empty>
+              ) : rows.length === 0 ? (
+                <Empty title="No emails match this filter" />
+              ) : (
+                <ListTable
+                  label="Emails"
+                  columns={columns}
+                  rows={page.rows}
+                  selectedId={selected}
+                  onSelect={(o) => setSelected(o.id)}
+                  onOpen={(o) => setSheet(o)}
+                />
+              )}
+            </EmailDropArea>
+            <Pager {...page.pager} className="border-t border-line bg-surface-2" />
+          </div>
           <Inspector o={current} d={d} onEdit={(o) => setSheet(o)} />
         </div>
       )}

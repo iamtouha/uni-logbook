@@ -4,7 +4,7 @@ import { formatMoney, type ExpenseView, type SpendingSummary } from '@uni/core/s
 import { mutate } from '../lib/api.ts'
 import { formatDay } from '../lib/people.tsx'
 import { Badge, Button, cx } from '../ui/controls.tsx'
-import { ListTable, type Column } from '../ui/table.tsx'
+import { ListTable, Pager, usePaged, type Column } from '../ui/table.tsx'
 
 function DueCell({ x }: { x: ExpenseView }) {
   if (x.status === 'paid') return <span className="text-ink-3">Paid {formatDay(x.paidOn)}</span>
@@ -28,6 +28,7 @@ export function ExpenseTable({
   selectedId,
   onSelect,
   onOpen,
+  resetKey,
 }: {
   rows: ExpenseView[]
   homeCurrency: string | null
@@ -35,7 +36,9 @@ export function ExpenseTable({
   selectedId?: string | null
   onSelect?: (x: ExpenseView) => void
   onOpen: (x: ExpenseView) => void
+  resetKey?: string
 }) {
+  const page = usePaged(rows, { resetKey })
   const columns: Column<ExpenseView>[] = [
     {
       id: 'label',
@@ -101,14 +104,17 @@ export function ExpenseTable({
     },
   ]
   return (
-    <ListTable
-      label="Expenses"
-      columns={columns}
-      rows={rows}
-      selectedId={selectedId}
-      onSelect={onSelect}
-      onOpen={onOpen}
-    />
+    <>
+      <ListTable
+        label="Expenses"
+        columns={columns}
+        rows={page.rows}
+        selectedId={selectedId}
+        onSelect={onSelect}
+        onOpen={onOpen}
+      />
+      <Pager {...page.pager} className="sticky bottom-0 border-t border-line bg-surface-2" />
+    </>
   )
 }
 
