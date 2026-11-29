@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react'
+import { useMemo, useRef, useState, useEffect, useLayoutEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   createSortedRowModel,
   functionalUpdate,
@@ -457,7 +458,11 @@ function SaveViewSheet({
   )
 }
 
-/** Closes a popover on outside click or Escape. */
+/**
+ * Closes a popover on outside click or Escape. Rendered into `body` with fixed
+ * positioning under its anchor (the parent element) so scrolling or
+ * overflow-clipped bars such as the filter bar can't clip it.
+ */
 function Popover({
   onClose,
   children,
@@ -467,10 +472,32 @@ function Popover({
   children: ReactNode
   align?: 'left' | 'right'
 }) {
+  const anchor = useRef<HTMLSpanElement>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const r = anchor.current?.parentElement?.getBoundingClientRect()
+      if (!r) return
+      setPos(
+        align === 'right'
+          ? { top: r.bottom + 6, right: document.documentElement.clientWidth - r.right }
+          : { top: r.bottom + 6, left: r.left },
+      )
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [align])
   useEffect(() => {
     const down = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+      const t = e.target as Node
+      if (ref.current?.contains(t) || anchor.current?.parentElement?.contains(t)) return
+      onClose()
     }
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('mousedown', down)
@@ -481,15 +508,19 @@ function Popover({
     }
   }, [onClose])
   return (
-    <div
-      ref={ref}
-      className={cx(
-        'no-drag absolute top-8 z-20 rounded-lg border border-line-strong bg-surface p-2 text-[13px] shadow-[0_10px_30px_rgba(0,0,0,.18)]',
-        align === 'right' ? 'right-0' : 'left-0',
-      )}
-    >
-      {children}
-    </div>
+    <span ref={anchor} hidden>
+      {pos &&
+        createPortal(
+          <div
+            ref={ref}
+            style={pos}
+            className="no-drag fixed z-50 rounded-lg border border-line-strong bg-surface p-2 text-[13px] shadow-[0_10px_30px_rgba(0,0,0,.18)]"
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
+    </span>
   )
 }
 
