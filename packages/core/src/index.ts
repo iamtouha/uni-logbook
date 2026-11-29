@@ -14,8 +14,19 @@ export { openTracker, describeDatabase, DEFAULT_SETTINGS } from './db/open.ts'
 export type { Tracker, TrackerDb, DbInfo, OpenOptions } from './db/open.ts'
 export { runMigrations, appliedMigrations } from './db/migrate.ts'
 export type { MigrationResult } from './db/migrate.ts'
-export { createBackup, listBackups, BACKUP_KEEP } from './db/backup.ts'
-export type { BackupInfo } from './db/backup.ts'
+export {
+  exportArchive,
+  inspectBackup,
+  discardInspection,
+  importBackup,
+  BACKUP_FORMAT,
+} from './db/archive.ts'
+export type {
+  BackupInspection,
+  BackupManifest,
+  ExportedBackup,
+  ImportedBackup,
+} from './db/archive.ts'
 export { CoreError, write, type Ctx } from './services/context.ts'
 export * from './services/programs.ts'
 export * from './services/fields.ts'
@@ -37,8 +48,8 @@ export * from './mcp/index.ts'
 export { getProfile, updateProfile } from './services/profile.ts'
 export { getSetting, setSetting, homeTimezone } from './services/settings.ts'
 export { serialize } from './services/context.ts'
-export { checkBackupFile, restoreDatabase, RestoreError } from './db/restore.ts'
-export type { BackupCheck, RestoreResult } from './db/restore.ts'
+export { checkBackupFile, RestoreError } from './db/restore.ts'
+export type { BackupCheck } from './db/restore.ts'
 export {
   readSpreadsheet,
   readCsv,

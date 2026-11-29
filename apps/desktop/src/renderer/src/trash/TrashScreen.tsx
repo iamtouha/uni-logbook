@@ -86,7 +86,7 @@ export function TrashScreen() {
         </Button>
       </Toolbar>
       <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-2 text-xs text-ink-2">
-        <span>Cleanup runs when the app starts. The launch backup keeps a copy until then.</span>
+        <span>Cleanup runs when the app starts.</span>
         <span className="flex-1" />
         {q.data && (
           <label className="flex items-center gap-1.5">

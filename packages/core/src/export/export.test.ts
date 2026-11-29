@@ -1,17 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createBackup, listBackups } from '../db/backup.ts'
 import { openTracker, type Tracker } from '../db/open.ts'
-import { checkBackupFile, restoreDatabase } from '../db/restore.ts'
 import { TABLE_NAMES } from '../db/schema.ts'
 import { previewImport, runImport } from '../import/plan.ts'
 import { defaultSheet, readCsv, readSpreadsheet } from '../import/read.ts'
 import { suggestMapping } from '../import/rules.ts'
 import type { Ctx } from '../services/context.ts'
 import { defineField, setFieldValue } from '../services/fields.ts'
-import { createProgram, listPrograms } from '../services/programs.ts'
+import { listPrograms } from '../services/programs.ts'
 import { createView } from '../services/views.ts'
 import { dumpDatabase } from './dump.ts'
 import { programsTable } from './table.ts'
@@ -152,69 +149,5 @@ describe('export', () => {
     expect(dump.migrations.length).toBeGreaterThan(0)
     const parsed = JSON.parse(JSON.stringify(dump)) as typeof dump
     expect(parsed.tables.change_log!.length).toBe(dump.tables.change_log!.length)
-  })
-})
-
-describe('restore', () => {
-  let dir: string
-  let dbPath: string
-  let backups: string
-
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'uni-restore-'))
-    dbPath = join(dir, 'tracker.db')
-    backups = join(dir, 'backups')
-    tracker = openTracker(dbPath)
-    ctx = { tracker, actor: 'ui' }
-  })
-  afterEach(() => {
-    try {
-      tracker.close()
-    } catch {
-      // already closed by a test
-    }
-    rmSync(dir, { recursive: true, force: true })
-  })
-
-  it('backs up the current file, swaps in the backup and reopens', async () => {
-    await createProgram(ctx, { university: 'Kept University', programName: 'PhD' })
-    const backup = createBackup(dbPath, backups, new Date('2026-11-01T10:00:00Z'))!
-    await createProgram(ctx, { university: 'Later University', programName: 'MSc' })
-    expect(checkBackupFile(backup.path).programs).toBe(1)
-
-    const result = await restoreDatabase({ tracker, from: backup.path, backupsDir: backups })
-    tracker = result.tracker
-    ctx = { tracker, actor: 'ui' }
-    expect((await listPrograms(ctx)).map((p) => p.university)).toEqual(['Kept University'])
-
-    // The replaced data is in the safety backup.
-    expect(result.safetyBackup).not.toBeNull()
-    expect(checkBackupFile(result.safetyBackup!.path).programs).toBe(2)
-    expect(listBackups(backups)).toHaveLength(2)
-
-    // The restored database works and the restore is logged.
-    await createProgram(ctx, { university: 'After Restore', programName: 'BSc' })
-    const log = tracker.sqlite
-      .prepare(`SELECT entity, entity_id FROM change_log WHERE entity = 'database'`)
-      .all()
-    expect(log).toEqual([{ entity: 'database', entity_id: 'restore' }])
-  })
-
-  it('refuses files that are not tracker databases and leaves the current one alone', async () => {
-    await createProgram(ctx, { university: 'Current University', programName: 'PhD' })
-    const junk = join(dir, 'junk.db')
-    writeFileSync(junk, 'not a database at all, just text')
-    await expect(restoreDatabase({ tracker, from: junk, backupsDir: backups })).rejects.toThrow(
-      /not a SQLite database/,
-    )
-    const other = join(dir, 'other.db')
-    const plain = new (await import('node:sqlite')).DatabaseSync(other)
-    plain.exec('CREATE TABLE x (a)')
-    plain.close()
-    await expect(restoreDatabase({ tracker, from: other, backupsDir: backups })).rejects.toThrow(
-      /not a Uni Logbook database/,
-    )
-    expect((await listPrograms(ctx)).map((p) => p.university)).toEqual(['Current University'])
-    expect(listBackups(backups)).toHaveLength(0)
   })
 })

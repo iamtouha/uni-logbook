@@ -4,6 +4,7 @@
 // attached; "Clean up unused files" is the only thing that removes bytes.
 import { createHash } from 'node:crypto'
 import {
+  createWriteStream,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -13,7 +14,9 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { Transform, type Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { and, asc, desc, eq, inArray, isNull, like, or, sql, type SQL } from 'drizzle-orm'
 import { checklistItem, cv, file, fileLink } from '../db/schema.ts'
 import type { FileSource } from '../enums.ts'
@@ -501,4 +504,65 @@ export async function cleanUpUnusedFiles(ctx: Ctx): Promise<{ removed: number; b
     }
   }
   return { removed, bytes }
+}
+
+export type BackupBlob = { entry: string; path: string }
+
+/**
+ * Stored bytes of every file row (live or in Recently Deleted), once each, for
+ * a backup zip. `entry` is the path inside the zip (files/<sha[0..2]>/<name>).
+ * Bytes missing from disk are skipped and counted.
+ */
+export async function blobsForBackup(ctx: Ctx): Promise<{ blobs: BackupBlob[]; missing: number }> {
+  const rows = await db(ctx).selectDistinct({ sha256: file.sha256, ext: file.ext }).from(file)
+  const blobs: BackupBlob[] = []
+  let missing = 0
+  for (const r of rows) {
+    const path = storedPath(ctx, r)
+    if (!existsSync(path)) {
+      missing++
+      continue
+    }
+    blobs.push({ entry: `files/${r.sha256.slice(0, 2)}/${basename(path)}`, path })
+  }
+  return { blobs, missing }
+}
+
+const BLOB_NAME = /^([0-9a-f]{64})(?:\.([a-z0-9]{1,10}))?$/
+
+/**
+ * Adds stored bytes from a backup, named `<sha>[.ext]`. The content must match
+ * its SHA-256. Bytes already in the store are kept as they are (`open` is not
+ * called); nothing is ever overwritten or removed. Returns whether it was added.
+ */
+export async function importBlob(
+  ctx: Ctx,
+  name: string,
+  open: () => Promise<Readable>,
+): Promise<boolean> {
+  const m = BLOB_NAME.exec(name)
+  if (!m) throw new CoreError('That backup is damaged (a stored file has an odd name)')
+  const sha = m[1]!
+  const target = storedPath(ctx, { sha256: sha, ext: m[2] ?? '' })
+  if (existsSync(target)) return false
+  mkdirSync(dirname(target), { recursive: true })
+  const tmp = `${target}.${process.pid}.tmp`
+  const hash = createHash('sha256')
+  const hashing = new Transform({
+    transform(chunk: Buffer, _enc, done) {
+      hash.update(chunk)
+      done(null, chunk)
+    },
+  })
+  try {
+    await pipeline(await open(), hashing, createWriteStream(tmp))
+    if (hash.digest('hex') !== sha) {
+      throw new CoreError('That backup is damaged (a stored file does not match its checksum)')
+    }
+    renameSync(tmp, target)
+  } catch (err) {
+    rmSync(tmp, { force: true })
+    throw err
+  }
+  return true
 }

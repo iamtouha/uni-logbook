@@ -1,11 +1,10 @@
-// Restoring the database from a backup file. The current file is backed up
-// first, the open connection is closed once pending writes finish, the
-// backup is copied into place, and the database is reopened (running any
-// newer migrations).
+// Swapping in another database file. The open connection is closed once
+// pending writes finish, the new file is moved into place and the database
+// is reopened (running any newer migrations). A copy of the replaced file is
+// kept until the reopen succeeds, so a failure puts the old data back.
 import { copyFileSync, existsSync, renameSync, rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { CoreError, logChange, serialize, write, type Ctx } from '../services/context.ts'
-import { createBackup, type BackupInfo } from './backup.ts'
 import { migrations as bundled } from './migrations.generated.ts'
 import { openTracker, type Tracker } from './open.ts'
 
@@ -58,7 +57,18 @@ export function checkBackupFile(path: string): BackupCheck {
   }
 }
 
-/** A failed restore after the old connection was closed; `tracker` is the reopened previous data. */
+/** Writes a consistent single-file copy (WAL included) of the database at `from`. */
+export function copyDatabase(from: string, to: string): void {
+  rmSync(to, { force: true })
+  const src = new DatabaseSync(from, { readOnly: true })
+  try {
+    src.prepare('VACUUM INTO ?').run(to)
+  } finally {
+    src.close()
+  }
+}
+
+/** A failed swap after the old connection was closed; `tracker` is the reopened previous data. */
 export class RestoreError extends CoreError {
   override name = 'RestoreError'
   readonly tracker: Tracker
@@ -68,75 +78,62 @@ export class RestoreError extends CoreError {
   }
 }
 
-export type RestoreResult = {
-  tracker: Tracker
-  restoredFrom: string
-  /** Backup of the data that was replaced. */
-  safetyBackup: BackupInfo | null
-  programs: number
-}
-
 /**
- * Replaces the database at `tracker.path` with the backup at `from`.
- * `tracker` is closed and must not be used afterwards; use the returned one.
+ * Replaces the database at `tracker.path` with the checked file `from`
+ * (left in place). `tracker` is closed and must not be used afterwards; use
+ * the returned one.
  */
-export async function restoreDatabase(opts: {
+export async function swapDatabase(opts: {
   tracker: Tracker
   from: string
-  backupsDir: string
+  restoredFrom: string
+  programs: number
   actor?: Ctx['actor']
-}): Promise<RestoreResult> {
-  const { tracker, from, backupsDir } = opts
+}): Promise<Tracker> {
+  const { tracker } = opts
   const dbPath = tracker.path
-  if (dbPath === ':memory:') throw new CoreError('An in-memory database cannot be restored')
-  const check = checkBackupFile(from)
+  if (dbPath === ':memory:') throw new CoreError('An in-memory database cannot be replaced')
 
-  // A consistent single-file copy of the backup, taken before the safety
-  // backup so pruning old backups cannot remove the one being restored.
   const staged = `${dbPath}.restoring`
-  rmSync(staged, { force: true })
-  const src = new DatabaseSync(from, { readOnly: true })
-  try {
-    src.prepare('VACUUM INTO ?').run(staged)
-  } finally {
-    src.close()
+  const previous = `${dbPath}.previous`
+  copyDatabase(opts.from, staged)
+  copyDatabase(dbPath, previous)
+  const dropWal = () => {
+    for (const suffix of ['-wal', '-shm']) rmSync(`${dbPath}${suffix}`, { force: true })
   }
 
-  const safetyBackup = createBackup(dbPath, backupsDir)
   let closed = false
   let reopened: Tracker
   try {
     reopened = await serialize(tracker.sqlite, () => {
       tracker.close()
       closed = true
-      for (const suffix of ['-wal', '-shm']) rmSync(`${dbPath}${suffix}`, { force: true })
+      dropWal()
       renameSync(staged, dbPath)
       return openTracker(dbPath)
     })
   } catch (err) {
     rmSync(staged, { force: true })
-    if (!closed) throw err
-    // Put the replaced data back and reopen it so the app keeps running.
-    if (safetyBackup) {
-      for (const suffix of ['-wal', '-shm']) rmSync(`${dbPath}${suffix}`, { force: true })
-      copyFileSync(safetyBackup.path, dbPath)
+    if (!closed) {
+      rmSync(previous, { force: true })
+      throw err
     }
+    dropWal()
+    copyFileSync(previous, dbPath)
+    rmSync(previous, { force: true })
     throw new RestoreError(
-      `Restore failed and the previous data was put back: ${(err as Error).message}`,
+      `Import failed and the previous data was put back: ${(err as Error).message}`,
       openTracker(dbPath),
     )
   }
+  rmSync(previous, { force: true })
 
   const ctx: Ctx = { tracker: reopened, actor: opts.actor ?? 'ui' }
   await write(ctx, () =>
-    logChange(
-      ctx,
-      'database',
-      'restore',
-      'update',
-      { safetyBackup: safetyBackup?.name ?? null },
-      { restoredFrom: from, programs: check.programs },
-    ),
+    logChange(ctx, 'database', 'restore', 'update', null, {
+      restoredFrom: opts.restoredFrom,
+      programs: opts.programs,
+    }),
   )
-  return { tracker: reopened, restoredFrom: from, safetyBackup, programs: check.programs }
+  return reopened
 }
