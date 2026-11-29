@@ -19,7 +19,7 @@ import {
 } from '../ui/controls.tsx'
 import { DraftInput, DraftTextArea } from '../ui/edit.tsx'
 import { IconGrid, IconList, IconX } from '../ui/icons.tsx'
-import { ListTable } from '../ui/table.tsx'
+import { ListTable, Pager, usePaged } from '../ui/table.tsx'
 import { DropArea, ExtBadge, FileThumb, formatBytes, linkCount, LinkSheet } from './FileParts.tsx'
 
 type View = 'grid' | 'list'
@@ -57,6 +57,27 @@ export function FilesScreen() {
     () => (view === 'grid' ? groups.flatMap((g) => g.files) : files).map((f) => f.id),
     [view, groups, files],
   )
+  // A page of the grid (group by group, a file in two programs counts twice) or of the list.
+  const slots = useMemo<
+    { id: string; g: { label: string; files: FileView[] } | null; f: FileView }[]
+  >(
+    () =>
+      view === 'grid'
+        ? groups.flatMap((g) => g.files.map((f) => ({ id: `${g.label}\u0000${f.id}`, g, f })))
+        : files.map((f) => ({ id: f.id, g: null, f })),
+    [view, groups, files],
+  )
+  const page = usePaged(slots, {
+    pageSize: 60,
+    resetKey: `${view}|${groupBy}|${kind}|${programId}|${q}`,
+  })
+  const pageGroups: { label: string; total: number; files: FileView[] }[] = []
+  for (const { g, f } of page.rows) {
+    if (!g) continue
+    const last = pageGroups[pageGroups.length - 1]
+    if (last?.label === g.label) last.files.push(f)
+    else pageGroups.push({ label: g.label, total: g.files.length, files: [f] })
+  }
   const picked = selection.filter((id) => order.includes(id))
   const pickedSet = new Set(picked)
   const selected = picked.length === 1 ? picked[0]! : null
@@ -210,102 +231,105 @@ export function FilesScreen() {
       )}
 
       <div className="flex min-h-0 flex-1">
-        <DropArea target={{}} onError={setError} className="min-w-0 flex-1 overflow-auto">
-          {!all.data ? (
-            <p className="p-6 text-ink-3">{all.error ?? 'Loading…'}</p>
-          ) : files.length === 0 ? (
-            <Empty title={all.data.length ? 'No files match' : 'No files yet'}>
-              Add transcripts, statements, certificates and other documents with Add Files, or drop
-              them here. Exported CVs appear here too.
-            </Empty>
-          ) : view === 'grid' ? (
-            <div className="flex flex-col gap-1.5 px-4 pt-1.5 pb-16">
-              {groups.map((g) => (
-                <section key={g.label} className="flex flex-col gap-2">
-                  {groupBy !== 'none' && (
-                    <h2 className="m-0 mt-2.5 text-[11px] font-semibold text-ink-3">
-                      {g.label} <span className="font-normal">{g.files.length}</span>
-                    </h2>
-                  )}
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-x-3 gap-y-3.5">
-                    {g.files.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        aria-pressed={pickedSet.has(f.id)}
-                        onClick={(e) => pick(f.id, e)}
-                        onDoubleClick={() => void call('files:open', { id: f.id })}
-                        className={cx(
-                          'flex flex-col gap-1.5 rounded-[9px] p-1.5 text-left',
-                          pickedSet.has(f.id)
-                            ? 'bg-accent-tint ring-2 ring-accent'
-                            : 'hover:bg-fill',
-                        )}
-                      >
-                        <span className="relative">
-                          <FileThumb file={f} size={256} className="h-32 w-full" />
-                          {f.source === 'cv_export' && (
-                            <span className="absolute top-1.5 right-1.5 rounded bg-surface">
-                              <Badge tone={f.outdated ? 'orange' : 'blue'}>
-                                {f.outdated ? 'CV changed' : 'CV export'}
-                              </Badge>
-                            </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <DropArea target={{}} onError={setError} className="min-h-0 flex-1 overflow-auto">
+            {!all.data ? (
+              <p className="p-6 text-ink-3">{all.error ?? 'Loading…'}</p>
+            ) : files.length === 0 ? (
+              <Empty title={all.data.length ? 'No files match' : 'No files yet'}>
+                Add transcripts, statements, certificates and other documents with Add Files, or
+                drop them here. Exported CVs appear here too.
+              </Empty>
+            ) : view === 'grid' ? (
+              <div className="flex flex-col gap-1.5 px-4 pt-1.5 pb-16">
+                {pageGroups.map((g) => (
+                  <section key={g.label} className="flex flex-col gap-2">
+                    {groupBy !== 'none' && (
+                      <h2 className="m-0 mt-2.5 text-[11px] font-semibold text-ink-3">
+                        {g.label} <span className="font-normal">{g.total}</span>
+                      </h2>
+                    )}
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-x-3 gap-y-3.5">
+                      {g.files.map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          aria-pressed={pickedSet.has(f.id)}
+                          onClick={(e) => pick(f.id, e)}
+                          onDoubleClick={() => void call('files:open', { id: f.id })}
+                          className={cx(
+                            'flex flex-col gap-1.5 rounded-[9px] p-1.5 text-left',
+                            pickedSet.has(f.id)
+                              ? 'bg-accent-tint ring-2 ring-accent'
+                              : 'hover:bg-fill',
                           )}
-                          {!f.present && (
-                            <span className="absolute top-1.5 right-1.5 rounded bg-surface">
-                              <Badge tone="red">File missing</Badge>
-                            </span>
-                          )}
-                        </span>
-                        <span className="flex flex-col px-0.5">
-                          <span className="truncate text-xs font-medium">{f.name}</span>
-                          <span className="text-[11px] text-ink-3">
-                            {formatBytes(f.size)} · {linkCount(f)}
+                        >
+                          <span className="relative">
+                            <FileThumb file={f} size={256} className="h-32 w-full" />
+                            {f.source === 'cv_export' && (
+                              <span className="absolute top-1.5 right-1.5 rounded bg-surface">
+                                <Badge tone={f.outdated ? 'orange' : 'blue'}>
+                                  {f.outdated ? 'CV changed' : 'CV export'}
+                                </Badge>
+                              </span>
+                            )}
+                            {!f.present && (
+                              <span className="absolute top-1.5 right-1.5 rounded bg-surface">
+                                <Badge tone="red">File missing</Badge>
+                              </span>
+                            )}
                           </span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </div>
-          ) : (
-            <ListTable
-              label="Files"
-              rows={files}
-              selectedIds={pickedSet}
-              onSelect={(f, e) => pick(f.id, e)}
-              onOpen={(f) => void call('files:open', { id: f.id })}
-              columns={[
-                {
-                  id: 'name',
-                  label: 'Name',
-                  render: (f) => (
-                    <span className="flex items-center gap-1.5 truncate">
-                      <ExtBadge ext={f.ext} />
-                      {f.name}
-                    </span>
-                  ),
-                },
-                { id: 'kind', label: 'Kind', width: 130, render: (f) => f.kind ?? '' },
-                { id: 'size', label: 'Size', width: 80, render: (f) => formatBytes(f.size) },
-                {
-                  id: 'links',
-                  label: 'Attached to',
-                  width: 220,
-                  render: (f) =>
-                    [...new Set(f.links.map((l) => l.program.university))].join(', ') || '—',
-                },
-                {
-                  id: 'added',
-                  label: 'Added',
-                  width: 100,
-                  render: (f) => f.createdAt.slice(0, 10),
-                },
-              ]}
-            />
-          )}
-        </DropArea>
+                          <span className="flex flex-col px-0.5">
+                            <span className="truncate text-xs font-medium">{f.name}</span>
+                            <span className="text-[11px] text-ink-3">
+                              {formatBytes(f.size)} · {linkCount(f)}
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <ListTable
+                label="Files"
+                rows={page.rows.map((r) => r.f)}
+                selectedIds={pickedSet}
+                onSelect={(f, e) => pick(f.id, e)}
+                onOpen={(f) => void call('files:open', { id: f.id })}
+                columns={[
+                  {
+                    id: 'name',
+                    label: 'Name',
+                    render: (f) => (
+                      <span className="flex items-center gap-1.5 truncate">
+                        <ExtBadge ext={f.ext} />
+                        {f.name}
+                      </span>
+                    ),
+                  },
+                  { id: 'kind', label: 'Kind', width: 130, render: (f) => f.kind ?? '' },
+                  { id: 'size', label: 'Size', width: 80, render: (f) => formatBytes(f.size) },
+                  {
+                    id: 'links',
+                    label: 'Attached to',
+                    width: 220,
+                    render: (f) =>
+                      [...new Set(f.links.map((l) => l.program.university))].join(', ') || '—',
+                  },
+                  {
+                    id: 'added',
+                    label: 'Added',
+                    width: 100,
+                    render: (f) => f.createdAt.slice(0, 10),
+                  },
+                ]}
+              />
+            )}
+          </DropArea>
+          <Pager {...page.pager} className="border-t border-line bg-surface-2" />
+        </div>
 
         <aside
           aria-label="File details"

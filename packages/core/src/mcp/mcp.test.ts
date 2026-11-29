@@ -103,7 +103,7 @@ describe('undo', () => {
     const liveEvents = await tracker.db.select().from(dateEvent).where(isNull(dateEvent.deletedAt))
     const liveOutreach = await tracker.db.select().from(outreach).where(isNull(outreach.deletedAt))
     expect([liveContacts, liveEvents, liveOutreach].map((x) => x.length)).toEqual([0, 0, 0])
-    expect((await mcpActivity(ui))[0]).toMatchObject({ changes: 3, live: 0 })
+    expect((await mcpActivity(ui)).items[0]).toMatchObject({ changes: 3, live: 0, undoable: false })
     // The undo itself is logged, by the app.
     const undoLog = await tracker.db.select().from(changeLog).where(eq(changeLog.actor, 'ui'))
     expect(undoLog.some((l) => l.entity === 'outreach' && l.op === 'delete')).toBe(true)
@@ -120,6 +120,35 @@ describe('undo', () => {
 
     await undoMcp(ui, { sessionId: 's1' })
     expect((await live()).map((p) => p.university)).toEqual(['Uni B'])
+  })
+
+  it('pages activity (waiting calls left out) and undoes only calls applied since `since`', async () => {
+    await setWriteMode(ui, 'on')
+    const at = (iso: string): Ctx => ({ ...mcp, clock: () => new Date(iso) })
+    const old = await requestWrite(at('2026-11-27T10:00:00Z'), 'create_program', {
+      university: 'Old',
+      programName: 'PhD',
+    })
+    for (const u of ['New 1', 'New 2'])
+      await requestWrite(at('2026-11-28T10:00:00Z'), 'create_program', {
+        university: u,
+        programName: 'PhD',
+      })
+    await setWriteMode(ui, 'ask')
+    await requestWrite(mcp, 'create_program', { university: 'Waiting', programName: 'PhD' })
+
+    const since = '2026-11-28T00:00:00Z'
+    const page = await mcpActivity(ui, { limit: 2, offset: 1, since })
+    expect(page.total).toBe(3)
+    expect(page.items.map((a) => [a.summary.includes('Old'), a.undoable])).toEqual([
+      [false, true],
+      [true, false],
+    ])
+    await expect(undoMcp(ui, { id: (old as { id: string }).id }, since)).rejects.toThrow(
+      /since the app was opened/,
+    )
+    await undoMcp(ui, { sessionId: 's1' }, since)
+    expect((await live()).map((p) => p.university)).toEqual(['Old'])
   })
 
   it('refuses when the row was changed again after the MCP change', async () => {

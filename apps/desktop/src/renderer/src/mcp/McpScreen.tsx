@@ -14,6 +14,7 @@ import {
   Toolbar,
   ToolbarTitle,
 } from '../ui/controls.tsx'
+import { Pager } from '../ui/table.tsx'
 
 const MODE_HINTS: Record<McpWriteMode, string> = {
   off: 'Read-only: MCP clients can look but not change anything.',
@@ -160,7 +161,7 @@ function ActivityRow({ a, onUndo, busy }: { a: McpActivity; onUndo: () => void; 
             {open ? 'Hide' : `${a.changes} change${a.changes === 1 ? '' : 's'}`}
           </Button>
         )}
-        {a.live > 0 && (
+        {a.undoable && (
           <Button size="sm" disabled={busy} onClick={onUndo}>
             Undo
           </Button>
@@ -175,11 +176,19 @@ function ActivityRow({ a, onUndo, busy }: { a: McpActivity; onUndo: () => void; 
   )
 }
 
+const ACTIVITY_PAGE = 20
+
 /** Recent MCP calls, grouped by session (one MCP server process). */
 function ActivityGroup() {
-  const q = useQuery('mcp:activity')
+  const [offset, setOffset] = useState(0)
+  const q = useQuery('mcp:activity', { limit: ACTIVITY_PAGE, offset })
   const { busy, error, run } = useAction()
-  const items = (q.data ?? []).filter((a) => a.status !== 'pending')
+  const items = q.data?.items ?? []
+  const total = q.data?.total ?? 0
+  // A smaller total (e.g. after restoring a backup) can leave the page past the end.
+  if (offset > 0 && q.data && offset >= total) {
+    setOffset(Math.max(0, Math.ceil(total / ACTIVITY_PAGE) - 1) * ACTIVITY_PAGE)
+  }
   const sessions: { id: string; items: McpActivity[] }[] = []
   for (const a of items) {
     const id = a.sessionId ?? 'unknown'
@@ -193,6 +202,11 @@ function ActivityGroup() {
         <h2 className="m-0 flex-1 text-[13px] font-semibold">Recent Activity</h2>
         <ErrorText>{error}</ErrorText>
       </div>
+      {total > 0 && (
+        <p className="m-0 mx-1 text-xs text-ink-3">
+          Only changes made since Uni Logbook was opened can be undone here.
+        </p>
+      )}
       {sessions.length === 0 && (
         <div className="rounded-lg border border-line bg-surface px-3.5 py-3 text-xs text-ink-3">
           No MCP changes yet.
@@ -200,7 +214,7 @@ function ActivityGroup() {
       )}
       {sessions.map((s) => {
         const last = s.items[s.items.length - 1]!
-        const live = s.items.some((a) => a.live > 0)
+        const live = s.items.some((a) => a.undoable)
         return (
           <div key={s.id} className="rounded-lg border border-line bg-surface">
             <div className="flex items-center gap-2 border-b border-line-soft bg-surface-2 px-3.5 py-1.5 text-xs">
@@ -212,7 +226,7 @@ function ActivityGroup() {
                 <Button
                   size="sm"
                   disabled={busy}
-                  title="Undo every change this session made, newest first"
+                  title="Undo every change this session made since the app opened, newest first"
                   onClick={() => void run(() => mutate('mcp:undo', { sessionId: s.id }))}
                 >
                   Undo Session
@@ -232,6 +246,7 @@ function ActivityGroup() {
           </div>
         )
       })}
+      <Pager offset={offset} limit={ACTIVITY_PAGE} total={total} onChange={setOffset} />
     </section>
   )
 }

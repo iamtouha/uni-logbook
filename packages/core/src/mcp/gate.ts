@@ -3,7 +3,7 @@
 // approval in the app, `on` runs it at once. Every request, run or queued, is
 // a pending_change row; its id is the change_log batch id of the changes it
 // made, so the app can show and undo each MCP call as one unit.
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { Tracker } from '../db/open.ts'
 import { changeLog, pendingChange } from '../db/schema.ts'
 import { MCP_WRITE_MODES, type McpWriteMode, type PendingStatus } from '../enums.ts'
@@ -13,6 +13,8 @@ import type {
   ApproveResult,
   McpActivity,
   McpStatus,
+  Page,
+  PageQuery,
   PendingChange,
   UndoResult,
 } from '../shared/model.ts'
@@ -165,14 +167,23 @@ export async function approveAllPending(ctx: Ctx): Promise<ApproveResult[]> {
   return out
 }
 
-/** Recent MCP calls (applied, waiting, rejected, failed), newest first. */
-export async function mcpActivity(ctx: Ctx, limit = 100): Promise<McpActivity[]> {
+/** Recent MCP calls (applied, rejected, failed), newest first. */
+export async function mcpActivity(
+  ctx: Ctx,
+  { limit = 20, offset = 0, since }: PageQuery & { since?: string } = {},
+): Promise<Page<McpActivity>> {
+  const where = and(isNull(pendingChange.deletedAt), ne(pendingChange.status, 'pending'))
+  const [count] = await db(ctx)
+    .select({ n: sql<number>`count(*)` })
+    .from(pendingChange)
+    .where(where)
   const rows = await db(ctx)
     .select()
     .from(pendingChange)
-    .where(isNull(pendingChange.deletedAt))
+    .where(where)
     .orderBy(desc(pendingChange.requestedAt), desc(sql`pending_change.rowid`))
     .limit(limit)
+    .offset(offset)
   const ids = rows.map((r) => r.id)
   const counts = ids.length
     ? await db(ctx)
@@ -186,21 +197,36 @@ export async function mcpActivity(ctx: Ctx, limit = 100): Promise<McpActivity[]>
         .groupBy(changeLog.batchId)
     : []
   const by = new Map(counts.map((c) => [c.batchId, c]))
-  return rows.map((r) => ({
-    ...r,
-    changes: Number(by.get(r.id)?.changes ?? 0),
-    live: Number(by.get(r.id)?.live ?? 0),
-  }))
+  const items = rows.map((r) => {
+    const live = Number(by.get(r.id)?.live ?? 0)
+    return {
+      ...r,
+      changes: Number(by.get(r.id)?.changes ?? 0),
+      live,
+      undoable: live > 0 && inSession(r.decidedAt, since),
+    }
+  })
+  return { items, total: Number(count?.n ?? 0) }
+}
+
+function inSession(at: string | null, since: string | undefined): boolean {
+  return since === undefined || (at !== null && at >= since)
 }
 
 /** Undo one MCP call (by its pending_change id) or everything one MCP session did. */
 export async function undoMcp(
   ctx: Ctx,
   target: { id: string } | { sessionId: string },
+  since?: string,
 ): Promise<UndoResult> {
-  return 'id' in target
-    ? undoChanges(ctx, { batchId: target.id })
-    : undoChanges(ctx, { sessionId: target.sessionId })
+  if ('sessionId' in target) return undoChanges(ctx, { sessionId: target.sessionId, since })
+  if (since !== undefined) {
+    const row = await getPendingChange(ctx, target.id)
+    if (!inSession(row.decidedAt, since)) {
+      throw new CoreError('Only MCP changes made since the app was opened can be undone here.')
+    }
+  }
+  return undoChanges(ctx, { batchId: target.id })
 }
 
 export async function mcpStatus(ctx: Ctx): Promise<McpStatus> {

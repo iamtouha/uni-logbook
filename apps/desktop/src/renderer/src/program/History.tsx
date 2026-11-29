@@ -5,9 +5,13 @@ import type { ChangeView } from '@uni/core/shared'
 import { errorMessage, mutate, useQuery } from '../lib/api.ts'
 import { ActorBadge, stamp } from '../lib/changes.tsx'
 import { Badge, Button, Empty, ErrorText, Group } from '../ui/controls.tsx'
+import { Pager } from '../ui/table.tsx'
+
+const PAGE = 50
 
 export function History({ programId }: { programId: string }) {
-  const q = useQuery('history:forProgram', { programId })
+  const [offset, setOffset] = useState(0)
+  const q = useQuery('history:forProgram', { programId, limit: PAGE, offset })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
@@ -24,14 +28,16 @@ export function History({ programId }: { programId: string }) {
   }
 
   if (!q.data) return <p className="p-6 text-ink-3">{q.error ?? 'Loading…'}</p>
-  if (q.data.length === 0) return <Empty title="No changes yet" />
+  const { items, total } = q.data
+  if (total === 0) return <Empty title="No changes yet" />
+  if (offset > 0 && offset >= total) setOffset(Math.max(0, Math.ceil(total / PAGE) - 1) * PAGE)
 
   return (
     <div className="mx-auto flex max-w-[820px] flex-col gap-3 p-5">
       <ErrorText>{error}</ErrorText>
       <Group title="History">
         <ul className="m-0 list-none p-0">
-          {q.data.map((c) => (
+          {items.map((c) => (
             <li
               key={c.id}
               className="flex items-center gap-2 border-b border-line-soft px-3.5 py-2 last:border-b-0"
@@ -56,6 +62,7 @@ export function History({ programId }: { programId: string }) {
           ))}
         </ul>
       </Group>
+      <Pager offset={offset} limit={PAGE} total={total} onChange={setOffset} />
     </div>
   )
 }

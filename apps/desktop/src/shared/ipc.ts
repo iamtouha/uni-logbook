@@ -121,6 +121,7 @@ import {
   type ChangeView,
   type McpActivity,
   type McpStatus,
+  type Page,
   type PendingChange,
   type UndoResult,
   MCP_WRITE_MODES,
@@ -237,6 +238,10 @@ function ch<Out>() {
 
 const none = z.undefined()
 const byId = z.strictObject({ id: Id })
+const PageInput = {
+  limit: z.number().int().min(1).max(200),
+  offset: z.number().int().min(0),
+}
 /** Where new files go: attached to a program (and checklist item), with a kind. */
 const FileTarget = z.strictObject({
   programId: Id.nullish(),
@@ -469,7 +474,7 @@ export const contract = {
   'profile:update': ch<Profile>()(ProfileUpdate),
 
   /** Change log of a program and its rows, newest first. */
-  'history:forProgram': ch<ChangeView[]>()(z.strictObject({ programId: Id })),
+  'history:forProgram': ch<Page<ChangeView>>()(z.strictObject({ programId: Id, ...PageInput })),
   'history:undo': ch<UndoResult>()(
     z.union([z.strictObject({ changeId: Id }), z.strictObject({ batchId: Id })]),
   ),
@@ -481,7 +486,7 @@ export const contract = {
   'mcp:approve': ch<ApproveResult>()(byId),
   'mcp:approveAll': ch<ApproveResult[]>()(none),
   'mcp:reject': ch<void>()(byId),
-  'mcp:activity': ch<McpActivity[]>()(none),
+  'mcp:activity': ch<Page<McpActivity>>()(z.strictObject(PageInput)),
   /** change_log rows of one MCP call. */
   'mcp:changes': ch<ChangeView[]>()(byId),
   /** Undo one MCP call, or everything one MCP session did. */

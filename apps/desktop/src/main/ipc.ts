@@ -124,6 +124,7 @@ export function registerIpc(ctx: IpcContext): void {
   // because restoring a backup replaces the connection.
   const ui = (): Ctx => ({ tracker: ctx.db.tracker, actor: 'ui', batchId: crypto.randomUUID() })
   const imports = new Map<string, Workbook>()
+  const appStartedAt = core.nowIso()
 
   function sheetFor(token: string, name: string) {
     const wb = imports.get(token)
@@ -510,7 +511,7 @@ export function registerIpc(ctx: IpcContext): void {
     'profile:get': () => core.getProfile(ui()),
     'profile:update': (input) => core.updateProfile(ui(), input),
 
-    'history:forProgram': ({ programId }) => core.programHistory(ui(), programId),
+    'history:forProgram': ({ programId, ...page }) => core.programHistory(ui(), programId, page),
     'history:undo': (target) => core.undoChanges(ui(), target),
 
     'mcp:status': () => core.mcpStatus(ui()),
@@ -523,9 +524,9 @@ export function registerIpc(ctx: IpcContext): void {
     'mcp:approve': ({ id }) => core.approvePendingChange(ui(), id),
     'mcp:approveAll': () => core.approveAllPending(ui()),
     'mcp:reject': ({ id }) => core.rejectPendingChange(ui(), id),
-    'mcp:activity': () => core.mcpActivity(ui()),
+    'mcp:activity': (page) => core.mcpActivity(ui(), { ...page, since: appStartedAt }),
     'mcp:changes': ({ id }) => core.changesInBatch(ui(), id),
-    'mcp:undo': (target) => core.undoMcp(ui(), target),
+    'mcp:undo': (target) => core.undoMcp(ui(), target, appStartedAt),
 
     'export:json': async (_input, sender) => {
       const path = await saveDialog(sender, {

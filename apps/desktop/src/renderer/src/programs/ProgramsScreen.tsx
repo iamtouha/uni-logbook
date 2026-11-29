@@ -43,6 +43,7 @@ import {
   cx,
 } from '../ui/controls.tsx'
 import { IconColumns, IconExport, IconImport, IconPlus, IconSearch, IconX } from '../ui/icons.tsx'
+import { Pager, usePaged } from '../ui/table.tsx'
 import { BUILT_IN, defaultColumns, fieldColumn, type ColumnSpec } from './columns.tsx'
 import { ExportSheet } from './ExportSheet.tsx'
 import { NewProgramSheet } from './NewProgramSheet.tsx'
@@ -158,6 +159,7 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
   }
 
   const rows = table.getRowModel().rows
+  const page = usePaged(rows, { resetKey: JSON.stringify([query, sorting]) })
   const widthOf = (id: string) => catalogue.get(id)?.width ?? 120
   const width = columns.filter((id) => catalogue.has(id)).reduce((n, id) => n + widthOf(id), 0)
 
@@ -305,7 +307,7 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
               ))}
             </thead>
             <tbody>
-              {rows.map((r, n) => (
+              {page.rows.map((r, n) => (
                 <tr
                   key={r.id}
                   onClick={() => nav.go({ name: 'program', id: r.original.id })}
@@ -328,6 +330,7 @@ function ProgramsTable({ view, fields }: { view?: SavedView; fields: FieldDefini
           <Empty title="No programs match">Change the search or remove a filter.</Empty>
         )}
       </div>
+      <Pager {...page.pager} className="border-t border-line bg-surface-2" />
 
       <div className="flex h-6 shrink-0 items-center gap-3 border-t border-line bg-toolbar px-4 text-[11px] text-ink-3">
         <span>

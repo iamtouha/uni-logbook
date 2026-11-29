@@ -2,11 +2,11 @@
 // full row before and after; undo puts each row back the way it was, newest
 // change first, and is itself logged (so it shows in History and can be
 // reasoned about later).
-import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import * as schema from '../db/schema.ts'
 import { changeLog } from '../db/schema.ts'
-import type { ChangeLogRow, ChangeView, UndoResult } from '../shared/model.ts'
+import type { ChangeLogRow, ChangeView, Page, PageQuery, UndoResult } from '../shared/model.ts'
 import { CoreError, db, logChange, now, write, type Ctx } from './context.ts'
 
 /** change_log.entity → table. Entities missing here (e.g. a database restore) cannot be undone. */
@@ -74,21 +74,25 @@ function view(c: ChangeLogRow): ChangeView {
 export async function programHistory(
   ctx: Ctx,
   programId: string,
-  limit = 200,
-): Promise<ChangeView[]> {
+  { limit = 50, offset = 0 }: PageQuery = {},
+): Promise<Page<ChangeView>> {
+  const where = or(
+    and(eq(changeLog.entity, 'program'), eq(changeLog.entityId, programId)),
+    sql`json_extract(${changeLog.after}, '$.programId') = ${programId}`,
+    sql`json_extract(${changeLog.before}, '$.programId') = ${programId}`,
+  )
+  const [count] = await db(ctx)
+    .select({ n: sql<number>`count(*)` })
+    .from(changeLog)
+    .where(where)
   const rows = await db(ctx)
     .select()
     .from(changeLog)
-    .where(
-      or(
-        and(eq(changeLog.entity, 'program'), eq(changeLog.entityId, programId)),
-        sql`json_extract(${changeLog.after}, '$.programId') = ${programId}`,
-        sql`json_extract(${changeLog.before}, '$.programId') = ${programId}`,
-      ),
-    )
+    .where(where)
     .orderBy(desc(sql`change_log.rowid`))
     .limit(limit)
-  return rows.map(view)
+    .offset(offset)
+  return { items: rows.map(view), total: Number(count?.n ?? 0) }
 }
 
 export async function changesInBatch(ctx: Ctx, batchId: string): Promise<ChangeView[]> {
@@ -156,7 +160,8 @@ async function revert(ctx: Ctx, c: ChangeLogRow): Promise<void> {
   await logChange(ctx, c.entity, c.entityId, op, current ?? null, restored)
 }
 
-export type UndoTarget = { batchId: string } | { sessionId: string } | { changeId: string }
+export type UndoTarget =
+  { batchId: string } | { sessionId: string; since?: string | undefined } | { changeId: string }
 
 /**
  * Undoes a whole batch (one MCP tool call or one approved change), every MCP
@@ -167,7 +172,11 @@ export async function undoChanges(ctx: Ctx, target: UndoTarget): Promise<UndoRes
     'batchId' in target
       ? eq(changeLog.batchId, target.batchId)
       : 'sessionId' in target
-        ? and(eq(changeLog.sessionId, target.sessionId), eq(changeLog.actor, 'mcp'))
+        ? and(
+            eq(changeLog.sessionId, target.sessionId),
+            eq(changeLog.actor, 'mcp'),
+            target.since === undefined ? undefined : gte(changeLog.at, target.since),
+          )
         : eq(changeLog.id, target.changeId)
   const undo: Ctx = { ...ctx, batchId: ctx.batchId ?? crypto.randomUUID() }
   return write(undo, async () => {

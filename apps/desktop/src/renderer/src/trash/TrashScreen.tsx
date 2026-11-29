@@ -14,7 +14,7 @@ import {
   ToolbarTitle,
 } from '../ui/controls.tsx'
 import { IconCheck } from '../ui/icons.tsx'
-import { ListTable } from '../ui/table.tsx'
+import { ListTable, Pager, usePaged } from '../ui/table.tsx'
 
 type Filter = 'all' | 'programs' | 'cv' | 'files' | 'other'
 
@@ -47,6 +47,7 @@ export function TrashScreen() {
   )
   const rows = items.map((i) => ({ ...i, id: `${i.entity}:${i.id}`, ref: i }))
   const sel = rows.find((r) => r.id === selected)?.ref ?? null
+  const page = usePaged(rows, { resetKey: filter })
   const act = (p: Promise<unknown>) =>
     p.then(
       () => setError(null),
@@ -112,47 +113,50 @@ export function TrashScreen() {
         </div>
       )}
       <div className="flex min-h-0 flex-1">
-        <main className="min-w-0 flex-1 overflow-auto">
-          {!q.data ? (
-            <p className="p-6 text-ink-3">{q.error ?? 'Loading…'}</p>
-          ) : rows.length === 0 ? (
-            <Empty title="Nothing here">
-              Deleted programs, CV items, files and more appear here.
-            </Empty>
-          ) : (
-            <ListTable
-              label="Deleted items"
-              rows={rows}
-              selectedId={selected}
-              onSelect={(r) => setSelected(r.id)}
-              columns={[
-                { id: 'type', label: 'Type', width: 110, render: (r) => r.type },
-                {
-                  id: 'name',
-                  label: 'Name',
-                  render: (r) => <span className="font-medium">{r.name}</span>,
-                },
-                { id: 'detail', label: 'Detail', width: 200, render: (r) => r.detail ?? '' },
-                {
-                  id: 'when',
-                  label: 'Deleted',
-                  width: 100,
-                  render: (r) => r.deletedAt.slice(0, 10),
-                },
-                { id: 'by', label: 'By', width: 150, render: (r) => by(r) },
-                {
-                  id: 'left',
-                  label: 'Removed in',
-                  width: 96,
-                  render: (r) => (
-                    <span className={r.daysLeft <= 3 ? 'font-semibold text-warning' : undefined}>
-                      {days(r.daysLeft)}
-                    </span>
-                  ),
-                },
-              ]}
-            />
-          )}
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-auto">
+            {!q.data ? (
+              <p className="p-6 text-ink-3">{q.error ?? 'Loading…'}</p>
+            ) : rows.length === 0 ? (
+              <Empty title="Nothing here">
+                Deleted programs, CV items, files and more appear here.
+              </Empty>
+            ) : (
+              <ListTable
+                label="Deleted items"
+                rows={page.rows}
+                selectedId={selected}
+                onSelect={(r) => setSelected(r.id)}
+                columns={[
+                  { id: 'type', label: 'Type', width: 110, render: (r) => r.type },
+                  {
+                    id: 'name',
+                    label: 'Name',
+                    render: (r) => <span className="font-medium">{r.name}</span>,
+                  },
+                  { id: 'detail', label: 'Detail', width: 200, render: (r) => r.detail ?? '' },
+                  {
+                    id: 'when',
+                    label: 'Deleted',
+                    width: 100,
+                    render: (r) => r.deletedAt.slice(0, 10),
+                  },
+                  { id: 'by', label: 'By', width: 150, render: (r) => by(r) },
+                  {
+                    id: 'left',
+                    label: 'Removed in',
+                    width: 96,
+                    render: (r) => (
+                      <span className={r.daysLeft <= 3 ? 'font-semibold text-warning' : undefined}>
+                        {days(r.daysLeft)}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </div>
+          <Pager {...page.pager} className="border-t border-line bg-surface-2" />
         </main>
         <aside
           aria-label="Deleted item"
