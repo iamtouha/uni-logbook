@@ -5,6 +5,7 @@ import {
   REPLY_LABELS,
   REPLY_STATUSES,
   addDaysToDate,
+  type EmailDraft,
   type OutreachView,
   type ReplyStatus,
 } from '@uni/core/shared'
@@ -27,6 +28,9 @@ export function EmailSheet({
   email,
   programId,
   contactId,
+  draft,
+  reply,
+  subtitle,
   today,
   followUpDays,
   onClose,
@@ -34,22 +38,29 @@ export function EmailSheet({
   email?: OutreachView | null
   programId?: string | null
   contactId?: string | null
+  /** A sent email read from a saved email, to log. */
+  draft?: EmailDraft | null
+  /** A reply read from a saved email, recorded on `email`. */
+  reply?: { repliedAt: string; replyMessageId: string | null } | null
+  subtitle?: string
   today: string
   followUpDays: number
   onClose: () => void
 }) {
   const contacts = useQuery('contacts:list')
   const programs = useQuery('programs:list', {})
-  const [who, setWho] = useState(email?.contactId ?? contactId ?? '')
-  const [newName, setNewName] = useState('')
-  const [newEmail, setNewEmail] = useState('')
+  const [who, setWho] = useState(
+    email?.contactId ?? draft?.contactId ?? (draft?.newContact ? NEW : (contactId ?? '')),
+  )
+  const [newName, setNewName] = useState(draft?.newContact?.name ?? '')
+  const [newEmail, setNewEmail] = useState(draft?.newContact?.email ?? '')
   const [newRole, setNewRole] = useState('')
-  const [program, setProgram] = useState(email?.programId ?? programId ?? '')
-  const [sentAt, setSentAt] = useState(email?.sentAt ?? today)
-  const [subject, setSubject] = useState(email?.subject ?? '')
-  const [summary, setSummary] = useState(email?.summary ?? '')
+  const [program, setProgram] = useState(email?.programId ?? draft?.programId ?? programId ?? '')
+  const [sentAt, setSentAt] = useState(email?.sentAt ?? draft?.sentAt ?? today)
+  const [subject, setSubject] = useState(email?.subject ?? draft?.subject ?? '')
+  const [summary, setSummary] = useState(email?.summary ?? draft?.summary ?? '')
   const [status, setStatus] = useState<ReplyStatus>(email?.replyStatus ?? 'waiting')
-  const [repliedAt, setRepliedAt] = useState(email?.repliedAt ?? '')
+  const [repliedAt, setRepliedAt] = useState(reply?.repliedAt ?? email?.repliedAt ?? '')
   const [followUp, setFollowUp] = useState(email?.followUpDue ?? '')
   const [nextStep, setNextStep] = useState(email?.nextStep ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -92,7 +103,17 @@ export function EmailSheet({
       if (email) {
         await mutate('outreach:update', {
           id: email.id,
-          patch: { ...fields, followUpDue: followUp || null },
+          patch: {
+            ...fields,
+            followUpDue: followUp || null,
+            ...(reply ? { replyMessageId: reply.replyMessageId } : {}),
+          },
+        })
+      } else if (draft) {
+        await mutate('email:log', {
+          outreach: { ...fields, followUpDue: followUp || undefined, messageId: draft.messageId },
+          myAddress: draft.myAddress,
+          contactEmail: draft.newContact?.email ?? null,
         })
       } else {
         await mutate('outreach:log', { ...fields, followUpDue: followUp || undefined })
@@ -111,9 +132,10 @@ export function EmailSheet({
         open={!confirmDelete}
         title={email ? 'Edit Email' : 'Log Email'}
         subtitle={
-          email
+          subtitle ??
+          (email
             ? `To ${email.contact.name}, sent ${formatDay(email.sentAt)}`
-            : 'Record an email you sent; a follow-up date is added for you.'
+            : 'Record an email you sent; a follow-up date is added for you.')
         }
         onClose={onClose}
         width={580}
@@ -131,7 +153,11 @@ export function EmailSheet({
               variant="primary"
               onClick={() => void save()}
               disabled={
-                busy || !sentAt || !effectiveWho || (effectiveWho === NEW && !newName.trim())
+                busy ||
+                !sentAt ||
+                !effectiveWho ||
+                (effectiveWho === NEW && !newName.trim()) ||
+                (!!reply && status === 'waiting')
               }
             >
               {email ? 'Save' : 'Log Email'}
@@ -210,7 +236,7 @@ export function EmailSheet({
           <FormRow label="Summary" htmlFor="email-summary">
             <TextArea
               id="email-summary"
-              rows={2}
+              rows={draft ? 5 : 2}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
             />
@@ -221,6 +247,7 @@ export function EmailSheet({
             <span className="flex items-center gap-2">
               <Select
                 id="email-status"
+                autoFocus={!!reply}
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ReplyStatus)}
               >

@@ -23,7 +23,7 @@ import { CoreError, db, type Ctx } from '../services/context.ts'
 import { eventViews, dashboard } from '../services/events.ts'
 import { listFieldDefinitions } from '../services/fields.ts'
 import { programLetters } from '../services/letters.ts'
-import { programPeople } from '../services/outreach.ts'
+import { listContacts, programPeople } from '../services/outreach.ts'
 import { getProfile, nextDeadlines } from '../services/profile.ts'
 import { getProgram, listPrograms } from '../services/programs.ts'
 import { homeTimezone } from '../services/settings.ts'
@@ -423,6 +423,29 @@ export const READ_OPS = {
       'Search programs (names, notes), contacts (name, email, lab, research fit) and emails.',
     input: z.strictObject({ text: z.string().trim().min(1).max(200) }),
     run: (ctx, i) => search(ctx, i.text),
+  }),
+
+  list_contacts: op({
+    description:
+      'Every contact with their email address, linked programs and the emails logged to them ' +
+      '(sent date, subject, reply status). Use it to know whose mail to look for in my mailbox before calling log_email.',
+    input: z.strictObject({}),
+    run: async (ctx) =>
+      (await listContacts(ctx)).map((c) => ({
+        id: c.id,
+        name: c.name,
+        email: c.email,
+        role: c.role,
+        programs: c.programs.map((p) => ({ id: p.id, name: `${p.university} — ${p.programName}` })),
+        emails: c.outreach.map((o) => ({
+          id: o.id,
+          sentAt: o.sentAt,
+          subject: o.subject,
+          replyStatus: o.replyStatus,
+          repliedAt: o.repliedAt,
+          followUpDue: o.followUpDue,
+        })),
+      })),
   }),
 
   upcoming_events: op({

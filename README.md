@@ -66,7 +66,31 @@ Nothing is built in for a country or degree: requirements come only from your fi
 
 ### People and letters
 
-- **Outreach**: emails to professors and staff, with reply status and next steps.
+- **Outreach**: emails to professors and staff, with reply status and next steps. Log them by hand, from saved emails (below), or with Claude ([Sync email with Claude](#sync-email-with-claude)).
+
+#### Log emails from saved files
+
+Instead of typing an email in, save it from your mail app and drop the file on **Outreach** or on a program's **People** tab. **Import Email…** opens the same files from a dialog.
+
+To save an email:
+
+| Mail app              | How                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| Gmail (web)           | Open the email, click ⋮ (top right), then **Download message**. You get an `.eml`.   |
+| Apple Mail            | Drag the email to Finder, or **File → Save As…** with format **Raw Message Source**. |
+| Outlook (web and new) | Open the email, click ⋯, then **Save as** or **Download**. You get an `.eml`.        |
+| Outlook (classic)     | Drag the email to a folder. You get an `.msg`, which also works.                     |
+| Thunderbird           | Drag the email to a folder, or **File → Save As → File**.                            |
+
+What happens with each file:
+
+- **An email you sent** opens **Log Email** already filled in: the contact (or a new contact from the recipient), date, subject and the start of the body. Check it and click **Log Email**. The first time, the app cannot tell whether you sent the email, so check the sheet; after that it knows your address from the emails you logged.
+- **A reply** opens the email it answers, with the reply date set. Choose the reply status and save.
+- **An email already logged** is skipped, and the app tells you so. Dropping the same file twice never logs it twice.
+- **An email that matches nothing** (a sender who is not a contact, with no logged email it answers) is listed in a notice and not logged.
+
+The app reads the file and keeps only what is in the log. It does not store the file or connect to your mailbox.
+
 - **Recommenders**: each recommender and every program they are writing for, with status.
 
 ### Money, CVs and files
@@ -146,12 +170,24 @@ The **Write access** switch at the top of the MCP screen controls what clients m
 
 Every MCP change is listed under **Recent Activity**, grouped by session. Undo one change, or every change in a session. A client can mark values and dates as not verified; they are not marked by default. Delete tools only move items to Recently Deleted.
 
+### Sync email with Claude
+
+Claude can bring your outreach log up to date from your mailbox. Uni Logbook never reads your mail itself: Claude reads it through a mail connector, then gives each email to Uni Logbook's `log_email` tool. The same matching as for saved files runs: sent emails are logged, replies mark the email they answer, and emails already logged are skipped.
+
+1. Connect Uni Logbook to Claude (steps 1–3 above). Set **Write access** to **Ask** (to approve each email) or **On**.
+2. Connect a mail connector to the same client. In Claude Desktop, add one under **Settings → Connectors** (for example Gmail). In Claude Code, add a mail MCP server with `claude mcp add`. Any connector that can search your mail and read its headers works.
+3. Ask Claude to sync. Either run the `log_emails_from_mailbox` prompt (in Claude Desktop, from the **+** menu; it takes an optional start date), or just ask, for example: "Log my emails to professors since 1 November, and record any replies."
+4. Claude calls `list_contacts`, searches your mail for those addresses, and calls `log_email` for each email. For each reply it chooses a reply status (positive, no funding, negative) from what the reply says. It asks you before adding someone who is not a contact yet.
+5. With **Ask**, approve or reject each change under **Waiting for Approval** on the MCP screen. Every change is listed under **Recent Activity**, where you can undo one change or the whole session.
+
+Run it again whenever you like: an email is matched by its Message-ID, so it is never logged twice. If your connector does not give Message-IDs, Claude matches by contact address only, and running it twice may log the same email twice. Check **Recent Activity** and undo any extras.
+
 ### What Claude can do
 
-- **Read**: list, search and open programs; upcoming dates in your time zone; missing items (overdue follow-ups, missing letters, eligibility failures, unverified values); your profile; fields and templates; expenses and spending totals; currency conversion; today's digest; CVs, files and Recently Deleted.
-- **Write**: create and update programs, set requirement values, define fields, apply and save templates, add and update dates, contacts, outreach, letter requests, checklist items, expenses and stages; edit, tailor and export CVs; add and link files; delete and restore items.
+- **Read**: list, search and open programs; upcoming dates in your time zone; missing items (overdue follow-ups, missing letters, eligibility failures, unverified values); your profile; fields and templates; expenses and spending totals; currency conversion; today's digest; contacts and the emails logged to them; CVs, files and Recently Deleted.
+- **Write**: create and update programs, set requirement values, define fields, apply and save templates, add and update dates, contacts, outreach (including emails from your mailbox through `log_email`), letter requests, checklist items, expenses and stages; edit, tailor and export CVs; add and link files; delete and restore items.
 - **Resources**: `tracker://programs/{id}` (one program as markdown), `tracker://calendar/upcoming` (the next 30 days) and `tracker://schema` (fields and templates).
-- **Prompts**: `weekly_review`, `daily_briefing`, `compare_programs`, `draft_professor_email` and `extract_program_from_text`.
+- **Prompts**: `weekly_review`, `daily_briefing`, `compare_programs`, `draft_professor_email`, `extract_program_from_text` and `log_emails_from_mailbox`.
 
 Things to ask:
 
@@ -160,6 +196,7 @@ Things to ask:
 - "Compare my three top-tier programs and tell me which to prioritise."
 - "Draft a first email to the professor I added for the MIT program."
 - "Which programs still need a letter from Dr. Rahman?"
+- "Check my inbox for replies from professors and update their status."
 
 ## Your data
 

@@ -18,4 +18,8 @@ export const migrations: readonly BundledMigration[] = [
     tag: '0003_robust_morph',
     sql: "ALTER TABLE `cv` ADD `theme` text DEFAULT '{}' NOT NULL;--> statement-breakpoint\nALTER TABLE `cv_section` ADD `side` integer DEFAULT false NOT NULL;--> statement-breakpoint\nALTER TABLE `cv_section` ADD `numbered` integer DEFAULT false NOT NULL;",
   },
+  {
+    tag: '0004_graceful_blonde_phantom',
+    sql: 'ALTER TABLE `outreach` ADD `message_id` text;--> statement-breakpoint\nALTER TABLE `outreach` ADD `reply_message_id` text;--> statement-breakpoint\nCREATE UNIQUE INDEX `outreach_message_id_unique` ON `outreach` (`message_id`) WHERE deleted_at IS NULL;',
+  },
 ]

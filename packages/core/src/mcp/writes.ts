@@ -15,6 +15,7 @@ import {
 import {
   ContactInput,
   DateEventCreate,
+  EMAIL_DIRECTIONS,
   DateEventPatch,
   ExpenseCreate,
   ExpenseUpdate,
@@ -33,6 +34,7 @@ import { db, CoreError, notFound, write, type Ctx } from '../services/context.ts
 import { createDateEvent, updateDateEvent } from '../services/events.ts'
 import { defineField, fieldByKey, setFieldValue } from '../services/fields.ts'
 import { createLetterRequest, createRecommender, updateLetterRequest } from '../services/letters.ts'
+import { ingestEmail, proposeEmail } from '../services/email.ts'
 import { createContact, logOutreach, updateOutreach } from '../services/outreach.ts'
 import { createProgram, requireProgram, updateProgram } from '../services/programs.ts'
 import { createExpense, requireExpense, updateExpense } from '../services/spending.ts'
@@ -125,6 +127,35 @@ const NewDate = z.strictObject({
   unverified: z.boolean().optional().describe('Mark the date as not verified (default off)'),
   note: z.string().max(5000).nullish(),
 })
+
+const EmailBox = z.strictObject({
+  name: z.string().max(200).nullish(),
+  address: z.string().trim().max(320),
+})
+
+function parsedFrom(i: {
+  from: z.infer<typeof EmailBox>
+  to: z.infer<typeof EmailBox>[]
+  cc?: z.infer<typeof EmailBox>[] | undefined
+  date?: string | null | undefined
+  subject?: string | null | undefined
+  body?: string | null | undefined
+  messageId?: string | null | undefined
+  inReplyTo?: string | null | undefined
+  references?: string[] | undefined
+}) {
+  return {
+    from: i.from,
+    to: i.to,
+    cc: i.cc ?? [],
+    date: i.date ?? null,
+    subject: i.subject ?? null,
+    text: i.body ?? null,
+    messageId: i.messageId ?? null,
+    inReplyTo: i.inReplyTo ?? null,
+    references: i.references ?? [],
+  }
+}
 
 const NewContact = z.strictObject({
   name: z.string().trim().min(1).max(200),
@@ -338,6 +369,50 @@ export const WRITE_OPS = {
         })
         return { outreachId: row.id, contactId: id, followUpDue: row.followUpDue }
       }),
+  }),
+
+  log_email: op({
+    description:
+      'Log an email from my mailbox, read through a mail connector. Pass its headers as they are: ' +
+      'from, to, cc, date, subject, body, and messageId / inReplyTo / references whenever the connector gives them, ' +
+      'so the same email is never logged twice and replies are matched to the email they answer. ' +
+      'An email I sent is logged as outreach (creating the contact if needed, with a follow-up date). ' +
+      'A reply marks the email it answers as replied: give replyStatus (positive | no_funding | negative | no_reply), judged from the reply. ' +
+      'Set direction when you know whether I sent or received it (e.g. the Sent folder). Returns result logged | replied | duplicate | unmatched.',
+    input: z.strictObject({
+      from: EmailBox,
+      to: z.array(EmailBox).max(100).default([]),
+      cc: z.array(EmailBox).max(100).optional(),
+      date: z.iso
+        .datetime({ offset: true })
+        .nullish()
+        .describe('When it was sent, ISO 8601 with offset; defaults to now'),
+      subject: z.string().max(1000).nullish(),
+      body: z.string().max(100_000).nullish().describe('Plain-text body; a summary is kept'),
+      messageId: z.string().max(1000).nullish(),
+      inReplyTo: z.string().max(1000).nullish(),
+      references: z.array(z.string().max(1000)).max(200).optional(),
+      direction: z.enum(EMAIL_DIRECTIONS).nullish(),
+      programId: Id.nullish().describe('Program a sent email is about, if known'),
+      replyStatus: z.enum(REPLY_STATUSES).nullish().describe('Required when the email is a reply'),
+      nextStep: z.string().max(500).nullish(),
+    }),
+    summary: async (ctx, i) => {
+      const p = await proposeEmail(ctx, parsedFrom(i), i)
+      if (p.kind === 'duplicate') return `Skip email already logged (${p.contactName})`
+      if (p.kind === 'unmatched') return `Skip unmatched email from ${p.from ?? 'unknown sender'}`
+      if (p.kind === 'reply') {
+        return `Mark reply from ${p.contactName}: ${i.replyStatus ?? 'status missing'}`
+      }
+      const d = p.draft
+      let who = d.newContact ? `${d.newContact.name} (new contact)` : ''
+      if (d.contactId) {
+        const [c] = await db(ctx).select().from(contact).where(eq(contact.id, d.contactId))
+        who = c?.name ?? ''
+      }
+      return `Log email to ${who}${d.subject ? ` “${d.subject}”` : ''} sent ${d.sentAt}`
+    },
+    run: (ctx, i) => ingestEmail(ctx, parsedFrom(i), i),
   }),
 
   update_outreach: op({

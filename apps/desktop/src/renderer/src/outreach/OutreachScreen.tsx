@@ -13,6 +13,12 @@ import { useNav } from '../lib/nav.tsx'
 import { ReplyBadge, formatDay, programLabel, relativeDays } from '../lib/people.tsx'
 import { Button, Empty, Segmented, Select, Toolbar, ToolbarTitle, cx } from '../ui/controls.tsx'
 import { ListTable, type Column } from '../ui/table.tsx'
+import {
+  EmailDropArea,
+  EmailImportNotice,
+  EmailImportSheets,
+  useEmailImport,
+} from './EmailImport.tsx'
 import { EmailSheet } from './EmailSheet.tsx'
 
 type Filter = 'all' | 'overdue' | ReplyStatus
@@ -37,6 +43,7 @@ export function OutreachScreen({ outreachId }: { outreachId?: string }) {
   const [sheet, setSheet] = useState<'log' | OutreachView | null>(null)
   const q = useQuery('outreach:list', {})
   const d = q.data
+  const imp = useEmailImport(null, setSelected)
 
   const rows = !d
     ? []
@@ -90,10 +97,14 @@ export function OutreachScreen({ outreachId }: { outreachId?: string }) {
               : undefined
           }
         />
+        <Button onClick={imp.pick} title="Log emails from saved .eml or .msg files">
+          Import Email…
+        </Button>
         <Button variant="primary" onClick={() => setSheet('log')}>
           Log Email…
         </Button>
       </Toolbar>
+      <EmailImportNotice imp={imp} />
       <div className="flex h-10 shrink-0 items-center gap-3 border-b border-line px-4">
         <Segmented
           label="Reply status"
@@ -120,11 +131,12 @@ export function OutreachScreen({ outreachId }: { outreachId?: string }) {
         <p className="p-6 text-ink-3">{q.error ?? 'Loading…'}</p>
       ) : (
         <div className="flex min-h-0 flex-1">
-          <div className="min-w-0 flex-1 overflow-auto">
+          <EmailDropArea imp={imp} className="min-w-0 flex-1 overflow-auto">
             {d.items.length === 0 ? (
               <Empty title="No emails yet">
                 Log each email you send to a professor or admissions office. A follow-up date is
-                added automatically and cleared when they reply.
+                added automatically and cleared when they reply. To log a saved email, drop its .eml
+                or .msg file here.
                 <div className="mt-3">
                   <Button variant="primary" onClick={() => setSheet('log')}>
                     Log Email…
@@ -143,7 +155,7 @@ export function OutreachScreen({ outreachId }: { outreachId?: string }) {
                 onOpen={(o) => setSheet(o)}
               />
             )}
-          </div>
+          </EmailDropArea>
           <Inspector o={current} d={d} onEdit={(o) => setSheet(o)} />
         </div>
       )}
@@ -155,6 +167,7 @@ export function OutreachScreen({ outreachId }: { outreachId?: string }) {
           onClose={() => setSheet(null)}
         />
       )}
+      {d && <EmailImportSheets imp={imp} today={d.today} followUpDays={d.followUpDays} />}
     </div>
   )
 }
