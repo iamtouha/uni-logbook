@@ -341,8 +341,8 @@ export function McpScreen() {
         ) : (
           <div className="mx-auto flex max-w-[820px] flex-col gap-5 p-5">
             <p className="m-0 text-xs text-ink-2">
-              {MODE_HINTS[mode]} Values an MCP client writes are unverified unless it gives a source
-              link.
+              {MODE_HINTS[mode]} An MCP client can mark values and dates as not verified; they are
+              not marked by default.
             </p>
             <ErrorText>{error}</ErrorText>
             <PendingGroup />

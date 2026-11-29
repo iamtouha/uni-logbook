@@ -207,10 +207,6 @@ dialog.sheet[open] {
   font-weight: 600;
   opacity: 0.85;
 }
-.uni-calendar .fc-event.is-tz-assumed {
-  outline: 1.5px dashed #c98a2b;
-  outline-offset: -1.5px;
-}
 .uni-calendar .fc .fc-daygrid-more-link {
   font-size: 11px;
   color: var(--color-ink-3);

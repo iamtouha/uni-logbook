@@ -28,7 +28,7 @@ import { homeTimezone } from '../services/settings.ts'
 import type { SheetCell, SheetData, SheetRow } from './read.ts'
 import {
   guessDegreeLevel,
-  isMarkedVerified,
+  asksToConfirm,
   normalizeHeader,
   optionValue,
   parseBoolean,
@@ -49,7 +49,7 @@ type Def = FieldDefLike & { label: string; options: Option[] | null; id: string 
 type PlannedValue = {
   key: string
   value: unknown
-  verified: boolean
+  unverified: boolean
   note: string | null
   sourceUrl: string | null
 }
@@ -59,7 +59,6 @@ type PlannedEvent = {
   date: string
   time: string | null
   timezone: string
-  timezoneAssumed: boolean
   isEstimated: boolean
   note: string | null
 }
@@ -462,7 +461,6 @@ function planRow(row: SheetRow, entries: [string, ColumnTarget][], env: RowEnv):
           date: parsed.date,
           time,
           timezone,
-          timezoneAssumed: assumed,
           isEstimated: parsed.yearGuessed,
           note: null,
         })
@@ -470,7 +468,6 @@ function planRow(row: SheetRow, entries: [string, ColumnTarget][], env: RowEnv):
         details.push(
           `${name}: ${parsed.date}${time ? ` ${time}` : ''} ${timezone}${assumed ? ` (time zone assumed${tzNote})` : ''}`,
         )
-        if (assumed) unverified.push(`${name} time zone`)
         if (parsed.yearGuessed) unverified.push(`${name} year`)
         break
       }
@@ -488,20 +485,20 @@ function planRow(row: SheetRow, entries: [string, ColumnTarget][], env: RowEnv):
         const parsed = raw === null ? null : parseFieldValue(def, raw)
         const value = parsed?.ok ? parsed.value : null
         if (value === null) warnings.push(`${def.label}: could not read “${t}”; kept as a note`)
-        const verified = value !== null && (target.ownValue === true || isMarkedVerified(t))
+        const notVerified = value !== null && target.ownValue !== true && asksToConfirm(t)
         const shown = value === null ? '' : formatFieldValue(def, value)
         const note = shown.toLowerCase() === t.toLowerCase() ? null : t.slice(0, 1000)
         const sourceUrl = def.type !== 'url' && cell.hyperlink && isHttpUrl(cell.hyperlink)
         values.set(def.key, {
           key: def.key,
           value,
-          verified,
+          unverified: notVerified,
           note,
           sourceUrl: sourceUrl ? cell.hyperlink! : null,
         })
         if (value !== null) {
-          details.push(`${def.label}: ${shown}${verified ? ' ✓' : ''}`)
-          if (!verified) unverified.push(def.label)
+          details.push(`${def.label}: ${shown}${notVerified ? ' (not verified)' : ''}`)
+          if (notVerified) unverified.push(def.label)
         }
         break
       }
@@ -740,7 +737,7 @@ export async function runImport(
       for (const ev of r.events) {
         const [row] = await db(ctx)
           .insert(dateEvent)
-          .values({ programId: p!.id, ...ev, verified: false })
+          .values({ programId: p!.id, ...ev })
           .returning()
         await logChange(ctx, 'date_event', row!.id, 'create', null, row)
       }
@@ -750,7 +747,7 @@ export async function runImport(
           programId: p!.id,
           fieldId: fieldIds.get(v.key)!,
           value: v.value,
-          verified: v.verified,
+          unverified: v.unverified,
           note: v.note,
           sourceUrl: v.sourceUrl,
         })

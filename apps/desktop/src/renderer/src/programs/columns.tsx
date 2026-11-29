@@ -159,8 +159,6 @@ export const BUILT_IN: ColumnSpec[] = [
         <span title={p.unverified.join(', ')} className="font-semibold text-warning">
           {p.unverified.length} unverified
         </span>
-      ) : Object.keys(p.values).length ? (
-        <span className="font-semibold text-success">Verified</span>
       ) : null,
   },
 ]

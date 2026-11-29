@@ -120,7 +120,7 @@ function compactEvent(e: EventView) {
     home: { date: e.start.home.date, time: e.start.home.time },
     ...(e.end ? { endsHome: { date: e.end.home.date, time: e.end.home.time } } : {}),
     daysLeft: e.daysLeft,
-    ...(e.unverified.length ? { unverified: e.unverified } : {}),
+    ...(e.unverifiedReasons.length ? { unverified: e.unverifiedReasons } : {}),
     ...(e.note ? { note: e.note } : {}),
   }
 }
@@ -205,7 +205,7 @@ export async function programSummary(ctx: Ctx, id: string) {
       group: f.definition.group,
       type: f.definition.type,
       value: f.value.value,
-      verified: f.value.verified,
+      ...(f.value.unverified ? { unverified: true } : {}),
       ...(f.value.isEstimated ? { estimated: true } : {}),
       ...(f.value.sourceUrl ? { sourceUrl: f.value.sourceUrl } : {}),
       ...(f.value.note ? { note: f.value.note } : {}),
@@ -413,7 +413,7 @@ export const READ_OPS = {
 
   get_program: op({
     description:
-      'One program in full: built-ins, requirements (with verified flags and eligibility), dates, contacts and emails, letters, checklist. Pass id, or nameQuery (words from the university or program name).',
+      'One program in full: built-ins, requirements (with unverified flags and eligibility), dates, contacts and emails, letters, checklist. Pass id, or nameQuery (words from the university or program name).',
     input: z.strictObject({ id: Id.optional(), nameQuery: z.string().max(200).optional() }),
     run: async (ctx, i) => programSummary(ctx, await resolveProgram(ctx, i)),
   }),

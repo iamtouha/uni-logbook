@@ -210,7 +210,6 @@ async function syncFollowUp(ctx: Ctx, o: Outreach, contactName?: string): Promis
       // My own date: all-day in my zone, nothing to verify.
       time: null,
       timezone: await homeTimezone(ctx),
-      verified: true,
       remindDaysBefore: FOLLOW_UP_REMIND,
     })
     .returning()

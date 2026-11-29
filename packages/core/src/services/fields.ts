@@ -176,7 +176,7 @@ export type ValueWrite = {
   fieldId: string
   value: unknown
   sourceUrl?: string | null
-  verified?: boolean
+  unverified?: boolean
   checkedAt?: string | null
   isEstimated?: boolean
   note?: string | null
@@ -191,17 +191,17 @@ export async function upsertValue(ctx: Ctx, w: ValueWrite): Promise<FieldValueRo
   const before = await currentValue(ctx, w.programId, w.fieldId)
 
   const valueChanged = !before || !sameValue(before.value, parsed.value)
-  const verified = w.verified ?? (valueChanged ? false : (before?.verified ?? false))
+  const unverified = w.unverified ?? before?.unverified ?? false
   const checkedAt =
     w.checkedAt !== undefined
       ? w.checkedAt
-      : verified && !before?.verified
+      : !unverified && before?.unverified
         ? todayIn(await homeTimezone(ctx), ctx.clock)
         : (before?.checkedAt ?? null)
   const set = {
     value: parsed.value,
     sourceUrl: w.sourceUrl === undefined ? (before?.sourceUrl ?? null) : w.sourceUrl,
-    verified,
+    unverified,
     checkedAt,
     isEstimated: w.isEstimated ?? (valueChanged ? false : (before?.isEstimated ?? false)),
     note: w.note === undefined ? (before?.note ?? null) : w.note,

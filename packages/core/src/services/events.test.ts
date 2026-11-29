@@ -31,14 +31,15 @@ it('creates, edits, moves and soft-deletes a date, logging each change', async (
     kind: 'final_deadline',
     date: '2026-12-01',
     timezone: 'America/Denver',
-    timezoneAssumed: true,
   })
   let dates = await listProgramDates(ctx, p.id)
   expect(dates.nextDeadline?.id).toBe(e.id)
   expect(dates.events[0]!.start.home).toMatchObject({ date: '2026-12-02', time: '12:59' })
-  expect(dates.events[0]!.unverified).toEqual(['not_verified', 'timezone_assumed'])
+  expect(dates.events[0]!.unverifiedReasons).toEqual([])
 
-  await updateDateEvent(ctx, { id: e.id, patch: { verified: true, timezoneAssumed: false } })
+  await updateDateEvent(ctx, { id: e.id, patch: { unverified: true } })
+  dates = await listProgramDates(ctx, p.id)
+  expect(dates.events[0]!.unverifiedReasons).toEqual(['not_verified'])
   const moved = await rescheduleDateEvent(ctx, { id: e.id, edge: 'start', days: 14 })
   expect(moved.date).toBe('2026-12-15')
   await deleteDateEvent(ctx, e.id)

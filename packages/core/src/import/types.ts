@@ -32,7 +32,7 @@ export type ImportPreviewRow = {
   /** One line per thing the row creates: ranking, contact, dates, field values. */
   details: string[]
   warnings: string[]
-  /** Values the row brings in without a verified mark (incl. assumed time zones). */
+  /** Values the cell itself marks as unconfirmed ("confirm", "Not confirmed", "?"), and guessed years. */
   unverified: string[]
 }
 

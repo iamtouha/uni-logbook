@@ -72,27 +72,21 @@ describe('write modes', () => {
 })
 
 describe('LLM values default to unverified', () => {
-  it('verified: true without a source URL is stored as unverified', async () => {
+  it('values are not marked unverified unless the call says so', async () => {
     await setWriteMode(ui, 'on')
     await defineField(ui, { key: 'gre', label: 'GRE', type: 'policy' })
     const p = await createProgram(ui, { university: 'Uni A', programName: 'PhD' })
-    await requestWrite(mcp, 'set_field_value', {
-      programId: p.id,
-      key: 'gre',
-      value: 'not_required',
-      verified: true,
-    })
+    await requestWrite(mcp, 'set_field_value', { programId: p.id, key: 'gre', value: 'optional' })
     let d = await getProgram(ui, p.id)
-    expect(d.fields[0]?.value.verified).toBe(false)
+    expect(d.fields[0]?.value.unverified).toBe(false)
     await requestWrite(mcp, 'set_field_value', {
       programId: p.id,
       key: 'gre',
-      value: 'not_required',
-      verified: true,
-      sourceUrl: 'https://example.edu/admissions',
+      value: 'optional',
+      unverified: true,
     })
     d = await getProgram(ui, p.id)
-    expect(d.fields[0]?.value.verified).toBe(true)
+    expect(d.fields[0]?.value.unverified).toBe(true)
   })
 })
 

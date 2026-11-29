@@ -142,7 +142,7 @@ export async function listPrograms(ctx: Ctx, raw: unknown = {}): Promise<Program
       rankings: ranks.filter((r) => r.programId === p.id),
       values: Object.fromEntries(mine.map((v) => [v.definition.key, v.value.value])),
       unverified: mine
-        .filter((v) => v.value.value !== null && (!v.value.verified || v.value.isEstimated))
+        .filter((v) => v.value.value !== null && (v.value.unverified || v.value.isEstimated))
         .map((v) => v.definition.key),
       fieldTags: mine.flatMap((v) => fieldTags(v.definition, v.value.value)),
       eligibility: eligibility.get(p.id) ?? {},

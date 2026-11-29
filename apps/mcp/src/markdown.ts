@@ -32,12 +32,15 @@ export function programMarkdown(s: Summary): string {
   if (s.requirements.length) {
     lines.push('', '## Requirements')
     for (const r of s.requirements) {
-      const flags = [r.verified ? 'verified' : 'unverified', 'estimated' in r ? 'estimated' : null]
+      const flags = [
+        'unverified' in r ? 'not verified' : null,
+        'estimated' in r ? 'estimated' : null,
+      ]
         .filter(Boolean)
         .join(', ')
       const elig =
         'eligibility' in r && r.eligibility ? ` — eligibility: ${r.eligibility.result}` : ''
-      lines.push(`- ${r.label}: ${show(r.value)} (${flags})${elig}`)
+      lines.push(`- ${r.label}: ${show(r.value)}${flags ? ` (${flags})` : ''}${elig}`)
     }
   }
   if (s.dates.length) {

@@ -37,16 +37,6 @@ export function splitUniversityDepartment(text: string): {
   return { university: text.trim(), department: null }
 }
 
-/**
- * Whether a cell says its value was checked: "3 (verified)" → true.
- * "confirm", "Not confirmed", "unverified" and plain values → false.
- */
-export function isMarkedVerified(text: string): boolean {
-  const t = lower(text)
-  if (/\b(not|un|un-)\s*verified\b|\bconfirm/.test(t)) return false
-  return /\bverified\b/.test(t)
-}
-
 /** Whether a cell asks for the value to be checked ("confirm", "Not confirmed", "?"). */
 export function asksToConfirm(text: string): boolean {
   return /\bconfirm|\bnot verified\b|\bunverified\b|\?/.test(lower(text))

@@ -12,7 +12,7 @@ import { deleteImportPreset, listImportPresets, saveImportPreset } from './prese
 import { defaultSheet, readCsv, readSpreadsheet, type SheetData } from './read.ts'
 import {
   applyPreset,
-  isMarkedVerified,
+  asksToConfirm,
   parseFundingModel,
   parsePolicy,
   splitUniversityDepartment,
@@ -77,14 +77,13 @@ describe('rules', () => {
     })
   })
 
-  it('reads verified marks: "verified" yes; "confirm", "Not confirmed" no', () => {
-    expect(isMarkedVerified('3 (verified)')).toBe(true)
-    expect(isMarkedVerified('0 — not required (verified)')).toBe(true)
-    expect(isMarkedVerified('3 (typical — confirm)')).toBe(false)
-    expect(isMarkedVerified('Not confirmed — ask dept')).toBe(false)
-    expect(isMarkedVerified('Confirm')).toBe(false)
-    expect(isMarkedVerified('unverified')).toBe(false)
-    expect(isMarkedVerified('Optional')).toBe(false)
+  it('flags cells that ask to confirm: "confirm", "Not confirmed", "unverified", "?"', () => {
+    expect(asksToConfirm('3 (typical — confirm)')).toBe(true)
+    expect(asksToConfirm('Not confirmed — ask dept')).toBe(true)
+    expect(asksToConfirm('unverified')).toBe(true)
+    expect(asksToConfirm('3?')).toBe(true)
+    expect(asksToConfirm('3 (verified)')).toBe(false)
+    expect(asksToConfirm('Optional')).toBe(false)
   })
 
   it('parses GRE policies by the earliest phrase', () => {
@@ -197,7 +196,7 @@ describe('reading the synthetic fixture', () => {
 })
 
 describe('dry run', () => {
-  it('previews rows, splits, ranks, verified flags, the tier field and assumed time zones', async () => {
+  it('previews rows, splits, ranks, not-verified flags, the tier field and guessed time zones', async () => {
     const sheet = await synthetic()
     const preview = await previewImport(ctx, 'synthetic.xlsx', sheet, suggestMapping(sheet.headers))
     expect(preview.counts.create).toBe(5)
@@ -218,10 +217,10 @@ describe('dry run', () => {
       country: 'USA',
     })
     expect(r1!.details).toContain('QS 2027: 20')
-    expect(r1!.details).toContain('Number of letters: 3 ✓')
-    expect(r1!.unverified).toContain('GRE')
-    expect(r1!.unverified).not.toContain('Number of letters')
-    expect(r1!.unverified).toContain('Final deadline time zone')
+    expect(r1!.details).toContain('Number of letters: 3')
+    expect(r1!.unverified).toEqual([])
+    expect(r2!.details).toContain('Number of letters: 3 (not verified)')
+    expect(r2!.unverified).toEqual(['Number of letters'])
     expect(r2!.details).toContain('QS 2027: =228')
     expect(r2!.details.some((d) => d.includes('America/Denver (time zone assumed)'))).toBe(true)
     expect(r3!.details).toContain('QS 2027: 701–710')
@@ -259,7 +258,7 @@ describe('import', () => {
     const north = programs.find((p) => p.university === 'Northbridge University')!
     expect(north.fieldTags).toContain('tier:reach')
     expect(north.values).toMatchObject({ gre: 'not_required', lor_count: 3, tier: 'reach' })
-    expect(north.unverified.sort()).toEqual(['gre'])
+    expect(north.unverified).toEqual([])
     expect(north.fundingModel).toBe('central')
     expect(north.fundingNotes).toMatch(/^CENTRAL:/)
     expect(north.degreeLevel).toBe('doctoral')
@@ -274,21 +273,22 @@ describe('import', () => {
     const frit = programs.find((p) => p.university.startsWith('Front Range'))!
     expect(frit.rankings[0]).toMatchObject({ rankText: '=228', rankMin: 228 })
     expect(frit.fundingModel).toBe('professor_grant')
-    expect(frit.unverified.sort()).toEqual(['gre', 'lor_count'])
+    expect(frit.unverified).toEqual(['lor_count'])
 
     const lakeshore = programs.find((p) => p.university.startsWith('Lakeshore'))!
     expect(lakeshore.rankings[0]).toMatchObject({ rankText: '701–710', rankMin: 701 })
     expect(lakeshore.values.lor_count).toBeNull()
     expect(lakeshore.values.gre).toBe('unknown')
+    expect(lakeshore.unverified).toEqual(['gre'])
 
     const th = programs.find((p) => p.country === 'Germany')!
     expect(th.values).toMatchObject({ gre: 'not_accepted', lor_count: 0 })
-    expect(th.unverified).toEqual(['gre'])
+    expect(th.unverified).toEqual([])
     expect(th.degreeLevel).toBe('masters')
     expect(th.stage).toBe('preparing')
     expect(th.fundingModel).toBe('unknown')
 
-    // Fall deadline → final_deadline with an assumed time zone; summer + note → event note.
+    // Fall deadline → final_deadline with a guessed time zone; summer + note → event note.
     const detail = await getProgram(ctx, north.id)
     expect(detail.dates).toHaveLength(1)
     expect(detail.dates[0]).toMatchObject({
@@ -296,20 +296,19 @@ describe('import', () => {
       date: '2026-12-31',
       time: '23:59',
       timezone: 'America/New_York',
-      timezoneAssumed: true,
-      verified: false,
+      unverified: false,
       isEstimated: false,
     })
     expect(detail.dates[0]!.note).toBe(
       'Summer 2027 deadline: No summer intake (Fall only)\nDeadline note: Fictional: send letters by Dec 1.',
     )
     const gre = detail.fields.find((f) => f.definition.key === 'gre')!.value
-    expect(gre).toMatchObject({ verified: false, note: 'Not required (optional)' })
+    expect(gre).toMatchObject({ unverified: false, note: 'Not required (optional)' })
     const lor = detail.fields.find((f) => f.definition.key === 'lor_count')!.value
-    expect(lor).toMatchObject({ verified: true, checkedAt: '2026-11-28' })
+    expect(lor).toMatchObject({ unverified: false })
 
     const denver = (await getProgram(ctx, frit.id)).dates[0]!
-    expect(denver).toMatchObject({ timezone: 'America/Denver', timezoneAssumed: true })
+    expect(denver).toMatchObject({ timezone: 'America/Denver' })
     const berlin = (await getProgram(ctx, th.id)).dates[0]!
     expect(berlin).toMatchObject({ date: '2027-01-10', isEstimated: true })
 
@@ -398,9 +397,7 @@ describe('import', () => {
     }
     await runImport(ctx, 'x.xlsx', sheet, mapping)
     const events = await tracker.db.select().from(dateEvent)
-    expect(events.every((e) => e.timezone === 'America/Los_Angeles' && !e.timezoneAssumed)).toBe(
-      true,
-    )
+    expect(events.every((e) => e.timezone === 'America/Los_Angeles')).toBe(true)
   })
 })
 
@@ -425,7 +422,7 @@ describe('mapping presets', () => {
 
 // The user's real spreadsheet is kept out of git; this runs when it is present.
 describe.skipIf(!existsSync(REAL))('the real Application_Tracker_2027.xlsx', () => {
-  it('imports all 20 rows with links, verified flags and tier tags', async () => {
+  it('imports all 20 rows with links, not-verified flags and tier tags', async () => {
     const wb = await readSpreadsheet(readFileSync(REAL), 'Application_Tracker_2027.xlsx')
     const sheet = defaultSheet(wb)!
     expect(sheet.name).toBe('Applications')
@@ -452,16 +449,15 @@ describe.skipIf(!existsSync(REAL))('the real Application_Tracker_2027.xlsx', () 
     const tier = (await listFieldDefinitions(ctx)).find((f) => f.key === 'tier')!
     expect(tier.options?.map((o) => o.label)).toEqual(['Reach', 'Reasonable', 'Safety'])
 
-    // LOR "(verified)" rows are verified; "confirm" rows are not. GRE has no verified marks.
+    // Only "confirm" LOR rows are marked not verified; the "(verified)" ones are not.
     const lorVerified = programs.filter(
       (p) => p.values.lor_count !== null && !p.unverified.includes('lor_count'),
     )
-    expect(lorVerified.length).toBe(6)
-    expect(programs.every((p) => p.unverified.includes('gre'))).toBe(true)
+    expect(lorVerified.length).toBeGreaterThanOrEqual(6)
     const uf = programs.find((p) => p.university === 'University of Florida')!
     expect(uf.rankings[0]).toMatchObject({ rankText: '=228', rankMin: 228 })
     const events = await tracker.db.select().from(dateEvent)
     expect(events).toHaveLength(19)
-    expect(events.every((e) => e.timezoneAssumed && e.kind === 'final_deadline')).toBe(true)
+    expect(events.every((e) => e.kind === 'final_deadline')).toBe(true)
   })
 })

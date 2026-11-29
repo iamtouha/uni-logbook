@@ -218,7 +218,9 @@ function Upcoming({ d }: { d: Dashboard }) {
                     )}
                   </span>
                   <span className="flex shrink-0 flex-wrap justify-end gap-1">
-                    {e.unverified.length > 0 && <UnverifiedBadge reasons={e.unverified} />}
+                    {e.unverifiedReasons.length > 0 && (
+                      <UnverifiedBadge reasons={e.unverifiedReasons} />
+                    )}
                     {e.program?.fieldTags.slice(0, 2).map((t) => (
                       <Tag key={t}>{t}</Tag>
                     ))}
@@ -243,9 +245,7 @@ function Unverified({ d }: { d: Dashboard }) {
         <h2 id="unverified" className="m-0 text-[13px] font-semibold">
           Needs Verification
         </h2>
-        <span className="text-xs text-ink-3">
-          Not verified, estimated, or with a guessed time zone
-        </span>
+        <span className="text-xs text-ink-3">Marked not verified, or estimated</span>
       </div>
       {dates.map((e) => (
         <button
@@ -263,7 +263,7 @@ function Unverified({ d }: { d: Dashboard }) {
             <When m={e.start} compact />
           </span>
           <span className="flex w-52 shrink-0 flex-wrap justify-end gap-1">
-            <UnverifiedBadge reasons={e.unverified} all />
+            <UnverifiedBadge reasons={e.unverifiedReasons} all />
           </span>
         </button>
       ))}

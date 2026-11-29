@@ -27,8 +27,8 @@ import {
 function Status({ f }: { f: ProgramField }) {
   if (f.value.value == null) return <span className="text-ink-3">Empty</span>
   if (f.value.isEstimated) return <Badge tone="amber">Estimated</Badge>
-  if (!f.value.verified) return <Badge tone="amber">Unverified</Badge>
-  return <Badge tone="green">Verified</Badge>
+  if (f.value.unverified) return <Badge tone="amber">Not verified</Badge>
+  return null
 }
 
 function hostOf(url: string): string {
@@ -52,7 +52,7 @@ function RequirementRow({
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState<unknown>(f.value.value)
   const [sourceUrl, setSourceUrl] = useState(f.value.sourceUrl ?? '')
-  const [verified, setVerified] = useState(f.value.verified)
+  const [unverified, setUnverified] = useState(f.value.unverified)
   const [estimated, setEstimated] = useState(f.value.isEstimated)
   const [note, setNote] = useState(f.value.note ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -63,7 +63,7 @@ function RequirementRow({
   function startEdit() {
     setValue(f.value.value)
     setSourceUrl(f.value.sourceUrl ?? '')
-    setVerified(f.value.verified)
+    setUnverified(f.value.unverified)
     setEstimated(f.value.isEstimated)
     setNote(f.value.note ?? '')
     setError(null)
@@ -78,7 +78,7 @@ function RequirementRow({
         fieldId: d.id,
         value,
         sourceUrl: sourceUrl.trim() || null,
-        verified,
+        unverified,
         isEstimated: estimated,
         note: note.trim() || null,
       })
@@ -149,9 +149,9 @@ function RequirementRow({
               className="w-80"
             />
             <Checkbox
-              label="Verified"
-              checked={verified}
-              onChange={(e) => setVerified(e.target.checked)}
+              label="Not verified"
+              checked={unverified}
+              onChange={(e) => setUnverified(e.target.checked)}
             />
             <Checkbox
               label="Estimated"
@@ -258,7 +258,7 @@ export function Requirements({ detail, onApply }: { detail: ProgramDetail; onApp
     groups.set(f.definition.group, list)
   }
   const pending = detail.fields.filter(
-    (f) => f.value.value != null && (!f.value.verified || f.value.isEstimated),
+    (f) => f.value.value != null && (f.value.unverified || f.value.isEstimated),
   ).length
 
   return (
@@ -294,7 +294,7 @@ export function Requirements({ detail, onApply }: { detail: ProgramDetail; onApp
       {detail.fields.length === 0 ? (
         <Empty title="No requirements yet">
           Apply a template, or add fields one by one. Each value can carry a source link and a
-          verified mark.
+          not-verified mark.
           <div className="mt-3">
             <Button variant="primary" onClick={onApply}>
               Apply Template…

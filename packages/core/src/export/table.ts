@@ -78,11 +78,7 @@ function builtInCell(id: string, p: ProgramListItem, contacts: Contact[]): Expor
     case 'tags':
       return [...p.fieldTags, ...p.tags].join(', ') || null
     case 'checks':
-      return p.unverified.length
-        ? `${p.unverified.length} unverified`
-        : Object.keys(p.values).length
-          ? 'Verified'
-          : null
+      return p.unverified.length ? `${p.unverified.length} unverified` : null
     case 'notes':
       return p.notes
     default:

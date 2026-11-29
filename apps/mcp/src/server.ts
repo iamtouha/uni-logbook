@@ -112,7 +112,7 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
       instructions:
-        "Uni Logbook: the user's university applications (programs, custom requirement fields, dates, professor outreach, recommendation letters, checklists, spending, CVs and stored files). Dates are stored in the university's time zone and returned converted to the user's. Writes may need the user's approval in the app (write mode ask); values you write are unverified unless you give a sourceUrl and verified: true. Delete tools only move items to Recently Deleted, where the user (or restore_item) can bring them back until the app removes them for good after a set number of days.",
+        "Uni Logbook: the user's university applications (programs, custom requirement fields, dates, professor outreach, recommendation letters, checklists, spending, CVs and stored files). Dates are stored in the university's time zone and returned converted to the user's. Writes may need the user's approval in the app (write mode ask); pass unverified: true to mark a value or date as not verified (off by default). Delete tools only move items to Recently Deleted, where the user (or restore_item) can bring them back until the app removes them for good after a set number of days.",
     },
   )
   const ctx = (): Ctx => ({
@@ -320,8 +320,8 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
           '- Put requirements in fieldValues using only these existing field keys and value shapes (call define_field first only if something important has no field):',
           json(await READ_OPS.list_fields.run(ctx(), {})),
           `- Templates that may fit (pass names in templates): ${templates.map((t) => t.name).join(', ') || 'none'}.`,
-          '- Add dates with the time zone where the university is; set timezoneAssumed: true if the page does not say, and isEstimated: true for anything inferred.',
-          `- Set sourceUrl on every value and date${source_url ? ` (${source_url})` : ''}, and leave verified false.`,
+          '- Add dates with the time zone where the university is; set isEstimated: true for anything inferred.',
+          `- Set sourceUrl on every value and date${source_url ? ` (${source_url})` : ''}.`,
           `- ${fields.length} fields exist; do not invent values.`,
           `\nPage text:\n${pasted}`,
         ].join('\n'),
