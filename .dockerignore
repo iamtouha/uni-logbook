@@ -1,0 +1,13 @@
+# Keep the build context small; the Dockerfile installs and builds inside.
+**/node_modules
+**/out
+**/dist
+**/release
+**/coverage
+.git
+.github
+.claude
+fixtures
+*.db
+*.db-*
+deploy

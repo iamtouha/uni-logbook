@@ -37,11 +37,12 @@ import { DATA_CHANGED_EVENT, UPDATE_STATUS_EVENT } from '../shared/channels.ts'
 import type { Navigation, ReminderSettings } from '../shared/ipc.ts'
 import { isAppUrl } from './appUrl.ts'
 import { askForDataFolder } from './dataFolder.ts'
-import { watchExternalChanges } from './externalChanges.ts'
+import { createExportRunner } from '../backend/exports.ts'
+import { watchExternalChanges } from '../backend/externalChanges.ts'
+import { createLiveCalendar } from '../backend/liveCalendar.ts'
 import { registerIpc, type DbHolder } from './ipc.ts'
 import { mcpConfig } from './mcpConfig.ts'
-import { createLiveCalendar } from './liveCalendar.ts'
-import { createExportRunner } from './pdf.ts'
+import { renderPdf } from './pdf.ts'
 import { createReminderScheduler, type FiredStore } from './reminders.ts'
 import { createUpdater, macDeveloperIdSigned, updateMode } from './updater.ts'
 
@@ -277,6 +278,7 @@ void app.whenReady().then(async () => {
       liveCalendar.schedule()
       for (const w of BrowserWindow.getAllWindows()) w.webContents.send(DATA_CHANGED_EVENT)
     },
+    renderPdf,
   )
 
   const onDataChanged = () => {

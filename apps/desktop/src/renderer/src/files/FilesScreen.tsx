@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import type { FileView } from '@uni/core/shared'
 import { call, errorMessage, mutate, useQuery } from '../lib/api.ts'
+import { isWeb } from '../lib/host.ts'
 import { useNav } from '../lib/nav.tsx'
 import {
   Badge,
@@ -617,13 +618,15 @@ function Inspector({
         >
           Open
         </Button>
-        <Button
-          size="sm"
-          disabled={!file.present}
-          onClick={() => act(call('files:reveal', { id: file.id }))}
-        >
-          {isMac ? 'Show in Finder' : 'Show in Explorer'}
-        </Button>
+        {!isWeb && (
+          <Button
+            size="sm"
+            disabled={!file.present}
+            onClick={() => act(call('files:reveal', { id: file.id }))}
+          >
+            {isMac ? 'Show in Finder' : 'Show in Explorer'}
+          </Button>
+        )}
         <Button
           size="sm"
           disabled={!file.present}

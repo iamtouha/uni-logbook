@@ -2,8 +2,10 @@
 // undo (per call or per session), and how to connect a client.
 import { useState, type ReactNode } from 'react'
 import type { McpActivity, McpWriteMode, PendingChange } from '@uni/core/shared'
+import { remoteMcpClient } from '../../../shared/mcpRemote.ts'
 import { call, errorMessage, mutate, useQuery } from '../lib/api.ts'
 import { ChangeRows, stamp } from '../lib/changes.tsx'
+import { isWeb } from '../lib/host.ts'
 import {
   Badge,
   Button,
@@ -276,6 +278,31 @@ function CopyBlock({ label, text }: { label: ReactNode; text: string }) {
   )
 }
 
+/** Self-hosted server: clients connect to its /mcp endpoint over HTTP. */
+function RemoteConnectGroup({ url }: { url: string | null }) {
+  const endpoint = url ?? new URL('/mcp', window.location.href).href
+  const client = remoteMcpClient(endpoint)
+  return (
+    <Group title="Connect a Client">
+      <p className="m-0 border-b border-line-soft px-3.5 py-2.5 text-xs text-ink-2">
+        This server speaks MCP over Streamable HTTP at{' '}
+        <span className="selectable font-mono">{endpoint}</span>. If your reverse proxy asks for a
+        login, give the client the same credentials as a header (Claude Code:{' '}
+        <code className="font-mono">--header &quot;Authorization: Basic …&quot;</code>).
+      </p>
+      <CopyBlock
+        label={
+          <span>
+            Claude Code <span className="text-xs text-ink-3">(a project’s .mcp.json)</span>
+          </span>
+        }
+        text={client.snippet}
+      />
+      <CopyBlock label="Claude Code" text={client.claudeCodeCommand} />
+    </Group>
+  )
+}
+
 function ConnectGroup() {
   const q = useQuery('mcp:config')
   const c = q.data
@@ -338,6 +365,7 @@ function ConnectGroup() {
 
 export function McpScreen() {
   const status = useQuery('mcp:status')
+  const remote = useQuery('mcp:config', undefined, isWeb).data?.remote?.url
   const { error, run } = useAction()
   const mode = status.data?.mode ?? 'ask'
   return (
@@ -368,7 +396,7 @@ export function McpScreen() {
             <ErrorText>{error}</ErrorText>
             <PendingGroup />
             <ActivityGroup />
-            <ConnectGroup />
+            {isWeb ? <RemoteConnectGroup url={remote ?? null} /> : <ConnectGroup />}
           </div>
         )}
       </div>

@@ -2,8 +2,10 @@
 
 Read PLAN.md first; implement one phase at a time and stop at the phase's "Done when".
 
-- Monorepo (npm workspaces): `packages/core` (all business logic, schema, zod), `apps/desktop` (Electron + React), `apps/mcp` (MCP stdio server, phase 5).
+- Monorepo (npm workspaces): `packages/core` (all business logic, schema, zod), `apps/desktop` (Electron + React), `apps/mcp` (MCP stdio server, phase 5), `apps/server` (self-hosted web app + MCP over HTTP in Docker, phase 9).
 - Business rules live ONLY in `packages/core`; desktop IPC handlers and MCP tools call core functions.
+- Channel handlers live in `apps/desktop/src/backend/handlers.ts` (no Electron import). OS and browser work goes through `Host`: Electron in `main/ipc.ts`, web in `apps/server/src/webHost.ts`. Renderer UI that only works in one of them checks `isWeb` (`renderer/src/lib/host.ts`).
+- The web server never reads a path a client sends. It reads only uploads (`upload://<id>`) and the data folder. It has no login of its own, so it must run behind a proxy that asks for one.
 - SQLite is `node:sqlite` (Node 24 / Electron 45's Node). No native modules: never add better-sqlite3 or anything needing `@electron/rebuild`. Drizzle runs on it through the `sqlite-proxy` driver (`packages/core/src/db/open.ts`).
 - Schema changes: edit `packages/core/src/db/schema.ts`, then `npm run db:generate` (drizzle-kit SQL + bundled `migrations.generated.ts`). Never edit generated migrations by hand.
 - Dates: store date + time + IANA timezone; all math through `packages/core/src/dates.ts`; never use bare JS Date arithmetic elsewhere.
@@ -27,3 +29,5 @@ Read PLAN.md first; implement one phase at a time and stop at the phase's "Done 
 - `npm run build` — production build of the desktop app into `apps/desktop/out`.
 - `npm run package` — MCP build + desktop build + electron-builder for the current OS (`.dmg` on macOS, NSIS `.exe` on Windows) into `apps/desktop/release`. Without a Developer ID cert the mac app is ad-hoc signed (`apps/desktop/electron-builder.config.cjs`); `CSC_IDENTITY_AUTO_DISCOVERY=false` skips the keychain search.
 - `npm run mcp:build` — bundle the MCP server into `apps/mcp/dist/index.js`; `npm run mcp:inspect` opens it in the MCP Inspector.
+- `npm run server:build` — web UI + server bundle into `apps/server/dist`; `TRACKER_DB=/tmp/web.db npm run server:start` serves it on :8080.
+- `npm run docker:build` — the self-hosted image (`apps/server/Dockerfile`, context = repo root). Release tags push it to GHCR; `deploy/` has compose + Caddy.

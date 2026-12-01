@@ -1,0 +1,43 @@
+# Uni Logbook on a VPS: the app behind Caddy, which adds HTTPS and a login.
+#
+#   1. Point a DNS name at the server and set it in .env (see .env.example).
+#   2. Make a password hash:  docker run --rm caddy:2 caddy hash-password
+#      and put it with a user name in .env.
+#   3. docker compose up -d
+#
+# The app's port is not published: only Caddy (80/443) is reachable.
+services:
+  app:
+    image: ghcr.io/iamtouha/uni-logbook:${UNI_LOGBOOK_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - logbook-data:/data
+    networks: [internal]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN}
+      LOGIN_USER: ${LOGIN_USER:?set LOGIN_USER in .env}
+      LOGIN_HASH: ${LOGIN_HASH:?set LOGIN_HASH in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [internal]
+
+volumes:
+  logbook-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  internal:

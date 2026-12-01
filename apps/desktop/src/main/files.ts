@@ -1,4 +1,4 @@
-// Stored files on this computer: open a copy, Quick Look, reveal, thumbnails.
+// Stored files on this computer: open a copy, Quick Look, thumbnails.
 // The stored bytes are named by their hash and shared, so the app never hands
 // that copy to another program to edit: "Open" opens a temporary copy under
 // the file's own name.
@@ -9,12 +9,7 @@ import { join } from 'node:path'
 import { BrowserWindow, nativeImage, shell, type WebContents } from 'electron'
 import * as core from '@uni/core'
 import type { Ctx } from '@uni/core'
-
-/** A file name that is safe on macOS and Windows. */
-export function safeName(name: string): string {
-  const printable = [...name].filter((ch) => ch.charCodeAt(0) >= 32).join('')
-  return printable.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'file'
-}
+import { safeName } from '../backend/handlers.ts'
 
 /** Copies the stored bytes to a temporary file under the file's own name. */
 async function tempCopy(ctx: Ctx, id: string): Promise<string> {
@@ -41,10 +36,6 @@ export async function quickLook(ctx: Ctx, id: string, sender: WebContents): Prom
     return
   }
   await openFile(ctx, id)
-}
-
-export async function revealFile(ctx: Ctx, id: string): Promise<void> {
-  shell.showItemInFolder(await core.filePath(ctx, id))
 }
 
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])

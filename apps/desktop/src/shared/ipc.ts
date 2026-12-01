@@ -1,7 +1,7 @@
 // Typed IPC contract between renderer and main. The main process parses every
 // input with the channel's zod schema before calling core (which validates
 // again). Outputs are typed only. Add a channel here, in ./channels.ts and in
-// main/ipc.ts.
+// ../backend/handlers.ts (shared by Electron and the self-hosted server).
 import { z } from 'zod'
 import {
   ApplyTemplates,
@@ -192,6 +192,11 @@ export type McpConfigInfo = {
   node: McpClientConfig
   /** Runs the server with this app's own binary (ELECTRON_RUN_AS_NODE=1); no Node needed. */
   app: McpClientConfig
+  /**
+   * Self-hosted server only: the MCP endpoint over HTTP (PUBLIC_URL + /mcp), or
+   * null when PUBLIC_URL is unset and the page's own origin is used.
+   */
+  remote?: { url: string | null }
 }
 
 export type LiveCalendarInfo = {
@@ -537,6 +542,8 @@ export type Api = {
   onUpdateStatus(listener: (status: UpdateStatus) => void): () => void
   /** process.platform of the app ('darwin', 'win32', …): shortcut labels and window chrome. */
   platform: string
+  /** electron: the desktop app; web: a browser on the self-hosted server (apps/server). */
+  host: 'electron' | 'web'
   /** Path on disk of a file dropped on the window (for files:addPaths). */
   pathForFile(file: File): string
 }

@@ -1,0 +1,26 @@
+# HTTPS (Let's Encrypt, automatic) and a login in front of Uni Logbook.
+# The app has no accounts of its own: this login is what keeps others out.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# One user; LOGIN_HASH comes from `caddy hash-password`. The browser, the
+	# calendar subscription and MCP clients all send the same credentials.
+	basic_auth {
+		{$LOGIN_USER} {$LOGIN_HASH}
+	}
+
+	reverse_proxy app:8080 {
+		# Server-sent events and MCP streams: pass data through immediately.
+		flush_interval -1
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+# Instead of basic_auth you can put the site behind Cloudflare Access, a VPN
+# such as Tailscale (then serve it only on the tailnet), or forward_auth to an
+# identity provider (Authelia, authentik, oauth2-proxy). Keep some login: the
+# app trusts whoever reaches it.

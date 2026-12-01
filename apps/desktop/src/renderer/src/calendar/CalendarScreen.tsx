@@ -25,6 +25,7 @@ import {
 import { call, errorMessage, mutate, useQuery } from '../lib/api.ts'
 import { KIND_COLORS, NO_VALUE_COLOR, OPTION_PALETTE } from '../lib/events.tsx'
 import { LEVEL_LABELS, STAGE_LABELS } from '../lib/labels.ts'
+import { calendarFeedUrl, isWeb } from '../lib/host.ts'
 import { useNav } from '../lib/nav.tsx'
 import {
   Button,
@@ -588,9 +589,15 @@ function LiveFeedSheet({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <span className="flex-1" />
-          <Button onClick={() => void call('calendar:revealLiveFile')} disabled={!info}>
-            Show in Finder
-          </Button>
+          {isWeb ? (
+            <Button onClick={() => void call('clipboard:writeText', { text: calendarFeedUrl() })}>
+              Copy URL
+            </Button>
+          ) : (
+            <Button onClick={() => void call('calendar:revealLiveFile')} disabled={!info}>
+              Show in Finder
+            </Button>
+          )}
           <Button variant="primary" onClick={onClose}>
             Done
           </Button>
@@ -600,18 +607,28 @@ function LiveFeedSheet({ onClose }: { onClose: () => void }) {
       {info ? (
         <div className="flex flex-col gap-3">
           <div className="rounded-lg border border-line px-3.5 py-2.5">
-            <div className="selectable font-mono text-xs break-all">{info.path}</div>
+            <div className="selectable font-mono text-xs break-all">
+              {isWeb ? calendarFeedUrl() : info.path}
+            </div>
             <div className="mt-1 text-xs text-ink-3">
               {info.updatedAt
                 ? `Updated ${formatZoned(new Date(info.updatedAt), Intl.DateTimeFormat().resolvedOptions().timeZone, 'd MMM yyyy, HH:mm')} · ${info.events} dates`
                 : 'Not written yet'}
             </div>
           </div>
-          <p className="m-0 text-ink-2">
-            In Calendar.app choose File › New Calendar Subscription and enter{' '}
-            <span className="selectable font-mono text-xs">file://{info.path}</span>. Calendar.app
-            then follows the file as the tracker changes.
-          </p>
+          {isWeb ? (
+            <p className="m-0 text-ink-2">
+              Subscribe to this URL in your calendar app (Calendar.app: File › New Calendar
+              Subscription; Google Calendar: Other calendars › From URL). If the server sits behind
+              a login, the calendar app must be able to pass it.
+            </p>
+          ) : (
+            <p className="m-0 text-ink-2">
+              In Calendar.app choose File › New Calendar Subscription and enter{' '}
+              <span className="selectable font-mono text-xs">file://{info.path}</span>. Calendar.app
+              then follows the file as the tracker changes.
+            </p>
+          )}
         </div>
       ) : (
         <p className="text-ink-3">{q.error ?? 'Loading…'}</p>
