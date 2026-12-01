@@ -198,6 +198,50 @@ Things to ask:
 - "Which programs still need a letter from Dr. Rahman?"
 - "Check my inbox for replies from professors and update their status."
 
+## Self-host on a server (Docker)
+
+You can also run Uni Logbook on your own server (a VPS) and use it in a browser. The image serves the same app as the desktop version, plus the MCP server over HTTP, so Claude can reach your tracker from any computer. The data lives on the server, in the `/data` volume. It is a separate database from any desktop install; to move your data across, export a backup in one and import it in the other.
+
+The image is `ghcr.io/iamtouha/uni-logbook` (amd64 and arm64), tagged with each release (`0.4.0`, `0.4`, `latest`).
+
+**The app has no login of its own.** Put it behind something that asks for one. [deploy/](deploy) has a ready setup with Caddy (automatic HTTPS and a password):
+
+```bash
+cd deploy
+cp .env.example .env    # set DOMAIN, LOGIN_USER and LOGIN_HASH
+docker compose up -d
+```
+
+Point `DOMAIN` at the server in DNS first, so Caddy can get a certificate. Instead of Caddy's password you can use Cloudflare Access, a VPN such as Tailscale, or your own single sign-on proxy.
+
+To run the container on its own:
+
+```bash
+docker run -d --name uni-logbook -p 127.0.0.1:8080:8080 -v uni-logbook-data:/data ghcr.io/iamtouha/uni-logbook:latest
+```
+
+| Variable        | Default            | Meaning                                                                                                                 |
+| --------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`    | (none)             | The address you open, e.g. `https://logbook.example.com`. Shown in MCP configs; when set, other host names are refused. |
+| `TRACKER_DB`    | `/data/tracker.db` | The database. Stored files go in `files/` next to it.                                                                   |
+| `PORT`          | `8080`             | Port inside the container.                                                                                              |
+| `MAX_UPLOAD_MB` | `512`              | Largest upload (backups included). Stored files are capped at 50 MB.                                                    |
+
+Differences from the desktop app:
+
+- Opening a file shows it in a new tab. Exports, backups and "Save a Copy" download through the browser.
+- There are no desktop notifications. To get dates into a calendar, subscribe to the URL under **Database → Calendar** (`/calendar.ics`).
+- Updates come from a newer image: `docker compose pull && docker compose up -d`.
+- Back up with **Export Backup**, or by copying the `/data` volume.
+
+**Connect Claude to the server.** The MCP screen shows the config. With Claude Code:
+
+```bash
+claude mcp add --transport http uni-logbook https://logbook.example.com/mcp --header "Authorization: Basic $(printf 'me:password' | base64)"
+```
+
+Any MCP client that supports Streamable HTTP and custom headers works. Claude.ai's custom connectors expect OAuth, which this setup does not provide. On the server, the `add_file` tool is not offered: it reads a file path on the machine running the server. Add files by upload in the browser instead.
+
 ## Your data
 
 On first launch, the app asks you to choose a data folder. It holds the database (`tracker.db`), stored files (`files/`) and the live calendar file. **Database → Data folder** shows the folder and can switch to another one. A folder with no data starts empty, so export a backup first and import it after switching. Then copy the new MCP config from the MCP screen.
@@ -210,7 +254,7 @@ The app uses the network only to:
 - fetch exchange rates when you click **Update Rates** (only your home currency code is sent);
 - open links you click, in your browser.
 
-The app never stores passwords.
+The app never stores passwords. The self-hosted server uses the network the same way, and serves the app only to the browsers and MCP clients that reach it through your login.
 
 ## Contributing
 

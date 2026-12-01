@@ -20,6 +20,7 @@ const api: Api = {
     return () => ipcRenderer.removeListener(UPDATE_STATUS_EVENT, handler)
   },
   platform: process.platform,
+  host: 'electron',
   pathForFile: (file) => webUtils.getPathForFile(file),
 }
 

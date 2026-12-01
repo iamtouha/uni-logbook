@@ -31,3 +31,20 @@ jobs:
       - run: npm run lint
       - run: npm run mcp:build
       - run: npm run build
+      - run: npm run server:build
+
+  docker:
+    # The self-hosted server: its tests run in `check`; this builds the image.
+    name: docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          push: false
+          tags: uni-logbook:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

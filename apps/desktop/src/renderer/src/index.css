@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source('.');
 
 @theme {
   --font-sans:
@@ -122,8 +122,8 @@ dialog.sheet::backdrop {
 }
 
 /* Windows/Linux: the system caption buttons sit over the toolbar's right end. */
-:root[data-platform='win32'] .toolbar,
-:root[data-platform='linux'] .toolbar {
+:root[data-host='electron'][data-platform='win32'] .toolbar,
+:root[data-host='electron'][data-platform='linux'] .toolbar {
   padding-right: 150px;
 }
 dialog.sheet[open] {

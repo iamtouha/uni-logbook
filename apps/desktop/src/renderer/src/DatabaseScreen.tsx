@@ -3,6 +3,7 @@ import type { ImportFile } from '@uni/core/shared'
 import type { BackupPick, UpdateStatus } from '../../shared/ipc.ts'
 import { ImportSheet, openImportFile } from './import/ImportSheet.tsx'
 import { call, errorMessage, mutate, useQuery } from './lib/api.ts'
+import { calendarFeedUrl, isWeb } from './lib/host.ts'
 import { useNav } from './lib/nav.tsx'
 import { Button, ConfirmSheet, Group, Toolbar, ToolbarTitle } from './ui/controls.tsx'
 import { ProfileGroup } from './settings/ProfileGroup.tsx'
@@ -37,6 +38,26 @@ function ActionRow({
 }
 
 type Notice = { tone: 'ok' | 'error'; text: string }
+
+/** Self-hosted web app: no notifications; the live calendar is a subscription URL. */
+function CalendarFeedGroup() {
+  const url = calendarFeedUrl()
+  return (
+    <Group title="Calendar">
+      <ActionRow
+        title="Calendar subscription"
+        hint={
+          <span>
+            Subscribe to this URL in a calendar app to follow every date.{' '}
+            <span className="selectable font-mono break-all">{url}</span>
+          </span>
+        }
+      >
+        <Button onClick={() => void call('clipboard:writeText', { text: url })}>Copy URL</Button>
+      </ActionRow>
+    </Group>
+  )
+}
 
 /** Desktop notifications, launch at login and the live calendar file. */
 function RemindersGroup() {
@@ -152,6 +173,20 @@ function updateHint(s: UpdateStatus): string {
         ? 'Checks GitHub for a new version at launch and every few hours.'
         : 'Automatic checks are off.'
   }
+}
+
+/** Self-hosted web app: the server's version; updates come from a newer Docker image. */
+function ServerVersionGroup({ version }: { version: string }) {
+  return (
+    <Group title="Updates">
+      <ActionRow
+        title={`Version ${version}`}
+        hint="Self-hosted: update by pulling a newer image and restarting the container."
+      >
+        {null}
+      </ActionRow>
+    </Group>
+  )
 }
 
 /** Version, update check and install (Windows, signed macOS) or download link. */
@@ -284,8 +319,8 @@ export function DatabaseScreen() {
               </p>
             )}
             <ProfileGroup />
-            <RemindersGroup />
-            <UpdatesGroup />
+            {isWeb ? <CalendarFeedGroup /> : <RemindersGroup />}
+            {isWeb ? <ServerVersionGroup version={i.appVersion} /> : <UpdatesGroup />}
             <Group title="Database">
               <Row label="Status">
                 <span className="inline-flex items-center gap-2">
@@ -306,21 +341,25 @@ export function DatabaseScreen() {
                   </span>
                 }
               >
-                <Button onClick={() => void call('dataFolder:reveal')}>
-                  {isWindows ? 'Show in Explorer' : 'Show in Finder'}
-                </Button>
-                <Button
-                  disabled={!!busy || !folder.data || folder.data.lockedByEnv}
-                  onClick={() =>
-                    void run('folder', async () => {
-                      const picked = await call('dataFolder:choose')
-                      if (picked && picked.dir !== folder.data?.dir) setMoving(picked)
-                      return null
-                    })
-                  }
-                >
-                  Change…
-                </Button>
+                {!isWeb && (
+                  <>
+                    <Button onClick={() => void call('dataFolder:reveal')}>
+                      {isWindows ? 'Show in Explorer' : 'Show in Finder'}
+                    </Button>
+                    <Button
+                      disabled={!!busy || !folder.data || folder.data.lockedByEnv}
+                      onClick={() =>
+                        void run('folder', async () => {
+                          const picked = await call('dataFolder:choose')
+                          if (picked && picked.dir !== folder.data?.dir) setMoving(picked)
+                          return null
+                        })
+                      }
+                    >
+                      Change…
+                    </Button>
+                  </>
+                )}
               </ActionRow>
               <Row label="File">
                 <span className="font-mono text-xs">{i.db.path}</span>
@@ -329,7 +368,8 @@ export function DatabaseScreen() {
                 {i.db.journalMode.toUpperCase()} · foreign keys {i.db.foreignKeys ? 'on' : 'off'}
               </Row>
               <Row label="Engine">
-                node:sqlite · SQLite {i.db.sqliteVersion} · Node {i.node} · Electron {i.electron}
+                node:sqlite · SQLite {i.db.sqliteVersion} · Node {i.node}
+                {i.electron && ` · Electron ${i.electron}`}
               </Row>
               <Row label="Latest migration">
                 <span className="font-mono text-xs">{i.db.migrations.at(-1) ?? '—'}</span>

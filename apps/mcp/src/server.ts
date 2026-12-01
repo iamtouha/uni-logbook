@@ -30,6 +30,8 @@ export type ServerOptions = {
   /** One server process = one MCP session in the change log. */
   sessionId?: string
   clock?: Clock
+  /** Tools not to offer (the self-hosted server leaves out add_file, which reads a local path). */
+  exclude?: readonly string[]
 }
 
 const json = (v: unknown) => JSON.stringify(v)
@@ -108,7 +110,15 @@ function writeText(o: WriteOutcome): string {
   }
 }
 
-export function createServer(tracker: Tracker, options: ServerOptions = {}): McpServer {
+/**
+ * `tracker` may be a function: the self-hosted server (apps/server) shares the
+ * app's connection, which a backup restore replaces.
+ */
+export function createServer(
+  tracker: Tracker | (() => Tracker),
+  options: ServerOptions = {},
+): McpServer {
+  const currentTracker = typeof tracker === 'function' ? tracker : () => tracker
   const sessionId = options.sessionId ?? crypto.randomUUID()
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
@@ -118,7 +128,7 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
     },
   )
   const ctx = (): Ctx => ({
-    tracker,
+    tracker: currentTracker(),
     actor: 'mcp',
     clientName: server.server.getClientVersion()?.name ?? null,
     sessionId,
@@ -126,6 +136,7 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
   })
 
   for (const [name, op] of Object.entries(READ_OPS)) {
+    if (options.exclude?.includes(name)) continue
     server.registerTool(
       name,
       { description: op.description, inputSchema: op.input, annotations: { readOnlyHint: true } },
@@ -141,6 +152,7 @@ export function createServer(tracker: Tracker, options: ServerOptions = {}): Mcp
   }
 
   for (const [name, op] of Object.entries(WRITE_OPS)) {
+    if (options.exclude?.includes(name)) continue
     server.registerTool(
       name,
       {

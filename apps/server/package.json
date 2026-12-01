@@ -1,0 +1,25 @@
+{
+  "name": "@uni/server",
+  "version": "0.1.0",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-hosted Uni Logbook: the desktop UI in a browser plus the MCP server over HTTP",
+  "scripts": {
+    "build": "vite build && node scripts/build.ts",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@uni/core": "*",
+    "puppeteer-core": "^25.19.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0"
+  }
+}
