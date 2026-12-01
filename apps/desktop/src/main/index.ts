@@ -35,6 +35,7 @@ import {
 } from '@uni/core'
 import { DATA_CHANGED_EVENT, UPDATE_STATUS_EVENT } from '../shared/channels.ts'
 import type { Navigation, ReminderSettings } from '../shared/ipc.ts'
+import { isAppUrl } from './appUrl.ts'
 import { askForDataFolder } from './dataFolder.ts'
 import { watchExternalChanges } from './externalChanges.ts'
 import { registerIpc, type DbHolder } from './ipc.ts'
@@ -77,16 +78,8 @@ function databasePath(): string | null {
 }
 
 /** Only our own page (dev server or bundled index.html) may navigate or call IPC. */
-function isAppUrl(raw: string | undefined): boolean {
-  if (!raw) return false
-  try {
-    const url = new URL(raw)
-    if (devServerUrl) return url.origin === new URL(devServerUrl).origin
-    return url.protocol === 'file:' && decodeURIComponent(url.pathname) === rendererFile
-  } catch {
-    return false
-  }
-}
+const isOwnPage = (raw: string | undefined): boolean =>
+  isAppUrl(raw, { rendererFile, devServerUrl, platform: process.platform })
 
 function openExternalSafe(raw: string): void {
   try {
@@ -100,7 +93,7 @@ function openExternalSafe(raw: string): void {
 function hardenContents(): void {
   app.on('web-contents-created', (_event, contents) => {
     contents.on('will-navigate', (event, url) => {
-      if (!isAppUrl(url)) {
+      if (!isOwnPage(url)) {
         event.preventDefault()
         openExternalSafe(url)
       }
@@ -355,7 +348,7 @@ void app.whenReady().then(async () => {
     lockedByEnv: !!process.env.TRACKER_DB?.trim(),
     dataDir: dirname(dbPath),
     appVersion: app.getVersion(),
-    isTrustedSender: (event: IpcMainInvokeEvent) => isAppUrl(event.senderFrame?.url),
+    isTrustedSender: (event: IpcMainInvokeEvent) => isOwnPage(event.senderFrame?.url),
     onDataChanged: () => {
       onDataChanged()
       void mcpStatus(ui()).then((s) => (lastPending = s.pending))
